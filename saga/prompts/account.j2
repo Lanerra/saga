@@ -1,0 +1,30 @@
+Index the following manuscript for the author. Use only the numbered prose.
+Preserve who actually did, said or learned what. Keep precise identifiers
+and outcomes. Do not infer off-page events, motives or solutions.
+
+{% for lines in scenes %}
+Scene {{ loop.index }} · viewpoint {{ viewpoints[loop.index0] }}
+Available names — {{ present[loop.index0] | join(", ") }}
+{% for line in lines %}
+[{{ loop.index }}] {{ line }}
+{% endfor %}
+{% endfor %}
+
+Write one short event per scene, in order. Use one or two sentences each.
+Give the decisive action, actor and result, with exact names, clues and
+codes when present.
+
+Record a few durable changes as facts, in order, when a specific paragraph
+supports them. Cite the scene and that paragraph. Use only available names.
+In first person, “I” is that scene's viewpoint. Distinguish a belief, a
+promise, an attempt and its result. Do not assign possession for simply
+seeing an object. Omit uncertain facts. An empty facts list is fine.
+
+Choose kind by the change. Possession is a specific item acquired, lost,
+stored or handed over. Use its exact catalog name as target. Location
+means a person went somewhere. Knowledge means a particular person learned
+something. Promise requires an explicit commitment. Time is for a stated
+date, interval or deadline. Condition, conflict and relationship describe
+changes that persist. Use the subject again for a personal state. Never
+assign a kind just to fit an event that belongs only in the scene event.
+For each change give the supporting paragraph and one sentence of detail.

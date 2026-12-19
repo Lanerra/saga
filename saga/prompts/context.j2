@@ -1,0 +1,59 @@
+{{ book.outline.title }}
+Approved viewpoints — {{ book.outline.viewpoints | join(", ") }}
+{{ book.outline.setting }}
+
+Starting conditions. The author's premise takes precedence. Later events below
+supersede starting conditions when something changes.
+{% for entity in book.outline.entities %}
+* {{ entity.name }} ({{ entity.kind }}) — {{ entity.description }}
+{% endfor %}
+
+Accepted history, in chronological order
+{% for chapter in history %}
+Chapter {{ chapter.number }} — {{ chapter.review.events | join(" ") if chapter.review.issues else chapter.review.summary }}
+{% if passages[chapter.number] and passages[chapter.number] not in ending %}
+From the manuscript. Preserve these details without repeating the passage.
+{{ passages[chapter.number] }}
+{% endif %}
+{% else %}
+This is the opening chapter.
+{% endfor %}
+{% if continuity %}
+
+Latest recorded changes. A character knows only what they learned. The actual
+manuscript takes priority over descriptions of it.
+{% for change in continuity %}
+{% set fact = change.fact %}
+* Chapter {{ change.chapter }}, scene {{ fact.scene }}, paragraph {{ fact.paragraph }} · {{ fact.kind }} · {{ fact.subject }} → {{ fact.target }} — {{ fact.detail }}
+{% endfor %}
+{% endif %}
+{% if ending %}
+The previous chapter ended with
+{{ ending }}
+{% endif %}
+
+Planned chapter {{ number }} of {{ book.outline.chapters|length }}
+{{ book.outline.chapters[number - 1].title }}
+{% if scene is not defined %}
+{% if chapter_plan.requirements %}
+{{ chapter_plan.beat }}
+Required outcomes in order
+{% for goal in goals %}
+{{ loop.index }}. Scene {{ goal.scene }} — {{ goal.outcome }}
+{% if goal.phrases_in_order %}
+{{ goal.phrase_rule }}
+{% endif %}
+{% endfor %}
+{% else %}
+Chapter beat to distribute across all scenes
+{{ chapter_plan.beat }}
+Required outcome 1 — Complete the beat by the end of scene {{ book.scenes_per_chapter }}.
+Earlier scenes can fulfill parts of it. Cite its conclusion in that last scene.
+{% endif %}
+{% if scenes is not defined and chapter_plan.forbidden_phrases %}
+Omit these strings everywhere in the chapter, including dialogue — {{ chapter_plan.forbidden_phrases | join(" · ") }}
+{% endif %}
+{% if scenes is not defined and chapter_plan.required_phrases %}
+These exact strings must appear in the chapter — {{ chapter_plan.required_phrases | join(" · ") }}
+{% endif %}
+{% endif %}

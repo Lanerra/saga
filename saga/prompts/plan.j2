@@ -1,0 +1,33 @@
+Author's premise
+{{ book.premise }}
+
+Narration — {{ book.outline.style }}
+{% include "context.j2" %}
+
+Plan exactly {{ book.scenes_per_chapter }} consecutive scenes for this chapter alone.
+Allow roughly {{ book.scene_words(number, 1, accepted_words) }} words of prose per scene.
+Start where the accepted events leave off. Choose an approved viewpoint and a
+catalog place where that person actually stands. Other characters can act and
+speak while the viewpoint character watches or hears them. Write just
+one short sentence each for action (an attempt under pressure) and turn (what
+changes because of it). Divide the whole chapter beat among the scenes in order.
+Use the narrator's person and tense. Keep each discovery, line of dialogue
+and decision in its assigned scene, with the specified actor. A character
+cannot discover something they already know. End exactly at the last outcome.
+A promise ends at the commitment unless the beat also calls for keeping it.
+{% if number == book.outline.chapters|length %}
+Resolve the conflict and show its cost in the last scene.
+{% else %}
+Keep the main conflict open. Do not spend the story's ending here.
+{% endif %}
+{% if chapter_plan.requirements and book.scenes_per_chapter > 1 %}
+{% for goal in goals %}
+Scene {{ goal.scene }} must show — {{ goal.outcome }}
+{% endfor %}
+{% endif %}
+{% if chapter_plan.forbidden_phrases %}
+Keep these out of every action and turn as well as the prose
+{% for phrase in chapter_plan.forbidden_phrases %}
+* {{ phrase }}
+{% endfor %}
+{% endif %}

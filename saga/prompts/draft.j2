@@ -1,0 +1,85 @@
+{% include "context.j2" %}
+
+{% if prior %}
+
+Last lines of the preceding scene
+{{ prior }}
+{% endif %}
+{% if original %}
+
+Scene to revise
+{{ original }}
+{% endif %}
+
+Write scene {{ position }} of {{ book.scenes_per_chapter }} in approximately {{ words }} words.
+Viewpoint — {{ scene.viewpoint }} at {{ scene.place }}
+Action — {{ scene.action }}
+Turn to end on — {{ scene.turn }}
+{% if position == book.scenes_per_chapter %}
+
+Complete this chapter beat before stopping. Continue from what is already on
+the page. Do not repeat earlier actions. The beat overrides an incomplete turn.
+{{ chapter_plan.beat }}
+{% endif %}
+{% for goal in goals if goal.scene == position %}
+{% if goal.outcome != chapter_plan.beat or position != book.scenes_per_chapter %}
+Show this outcome on the page — {{ goal.outcome }}
+{% endif %}
+{% if goal.phrases_in_order %}
+{{ goal.phrase_rule }}
+{% endif %}
+{% endfor %}
+
+Author's premise
+{{ book.premise }}
+
+The plan describes events. Write them in the author's voice below.
+Limit private thoughts to {{ scene.viewpoint }}.
+
+Open in action or perception. Continue without recapping or copying. Let
+choices, concrete details and dialogue reveal motive. Track who is speaking
+to whom, who knows what, elapsed time and the location of people and objects.
+Use the established calendar. Introduce dates and durations only when needed.
+Honor the author's rules for chapter {{ number }}. Keep forbidden references
+out of descriptions and thoughts as well as dialogue, even if background
+material mentions them.
+Preserve exact spelling, case and punctuation of identifiers on the page,
+including codes read aloud. If an ending is specified, make that action or
+image the last line. Avoid commentary about what will matter later.
+{% if number == book.outline.chapters|length and position == book.scenes_per_chapter %}
+This is the final scene. Give the outcome real weight and close the story.
+{% elif position < book.scenes_per_chapter %}
+Finish this scene's required actions before stopping at the turn. Leave later
+events for the next scene.
+{% endif %}
+{% if original %}
+
+Make each of these changes to the original scene, even if the plan says
+otherwise. Preserve successful details. Return the complete revised scene.
+{% elif issues %}
+Write this scene afresh following the author's direction.
+{% endif %}
+{% if issues %}
+{% for issue in issues %}
+* {{ issue }}
+{% endfor %}
+{% endif %}
+{% if chapter_plan.required_phrases and position == book.scenes_per_chapter %}
+Make sure these exact words appear in the chapter — {{ chapter_plan.required_phrases | join(" · ") }}
+{% endif %}
+{% if chapter_plan.forbidden_phrases %}
+Before returning the scene, remove these forbidden strings from every line,
+even from private thoughts and dialogue — {{ chapter_plan.forbidden_phrases | join(" · ") }}
+{% endif %}
+Keep the setup brief and reserve room for the required actions within
+{{ words }} words. Use only prose paragraphs. No headings, scene numbers,
+separators or commentary.
+{% if chapter_plan.requirements and book.scenes_per_chapter > 1 %}
+Match each action and line of dialogue to the specified person. If the
+requirement says “I”, {{ scene.viewpoint }} must do or say it. Stop at the
+assigned outcome. Leave any promised future action for its own scene.
+{% endif %}
+
+Narration from the very first sentence — {{ book.outline.style }}
+Keep this person and tense throughout, even if the plan uses names.
+In first person, {{ scene.viewpoint }} narrates as “I”.

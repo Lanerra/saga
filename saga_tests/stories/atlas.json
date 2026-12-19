@@ -1,0 +1,147 @@
+{
+  "premise": "A mapmaker loses the ocean",
+  "outline": {
+    "title": "The Edge of Ink",
+    "style": "Literary fiction, first-person close perspective, past tense, restrained and precise prose with an undercurrent of quiet dread.",
+    "setting": "A small cartography office in a coastal town, where the mapmaker has spent years charting shorelines; the ocean is visible from the window, and the latest survey sheets are pinned to the wall, all showing water where water should be.",
+    "entities": [
+      {
+        "name": "map office",
+        "kind": "place",
+        "description": "A cramped room on the second floor of a stone building overlooking the harbor, lined with drying racks of nautical charts and a heavy oak drafting table."
+      },
+      {
+        "name": "harbor",
+        "kind": "place",
+        "description": "A sheltered inlet with wooden piers and moored fishing boats, visible through the map office window and reachable by a narrow stair from the street below."
+      },
+      {
+        "name": "coastal road",
+        "kind": "place",
+        "description": "A winding two-lane road along the cliff edge that connects the town to the northern survey stations, now the only route for field verification."
+      },
+      {
+        "name": "northern headland",
+        "kind": "place",
+        "description": "A grass-topped promontory at the town's northern boundary where the original baseline survey was anchored, accessible only on foot along a clifftop path."
+      },
+      {
+        "name": "Maren",
+        "kind": "character",
+        "description": "A mapmaker in her late thirties who relies on precise coastal surveys to maintain her professional reputation and has noticed the ocean retreating from every chart she updates."
+      },
+      {
+        "name": "Elder",
+        "kind": "character",
+        "description": "The town's retired harbor master who still walks the shore daily and serves as Maren's only local source for ground-truth observations about the waterline."
+      },
+      {
+        "name": "survey sheets",
+        "kind": "object",
+        "description": "A stack of hand-inked coastal maps on vellum showing the shoreline position at successive intervals, pinned along the map office wall."
+      },
+      {
+        "name": "brass dividers",
+        "kind": "object",
+        "description": "A pair of hinged measuring instruments used to transfer distances from field notes onto the charts, resting always in Maren's left drawer."
+      },
+      {
+        "name": "field journal",
+        "kind": "object",
+        "description": "A leather-bound notebook containing Maren's raw coastal measurements, tide readings, and dated sketches of the shoreline from the northern headland."
+      },
+      {
+        "name": "the tide",
+        "kind": "object",
+        "description": "The daily rise and fall of the ocean, which Maren has recorded for years and which now behaves inconsistently against every charted prediction."
+      }
+    ],
+    "viewpoints": [
+      "Maren"
+    ],
+    "chapters": [
+      {
+        "title": "Discrepancy",
+        "scenes": [
+          {
+            "viewpoint": "Maren",
+            "place": "map office",
+            "start": "I have two survey sheets, one new and one from last month.",
+            "action": "I pin the new sheet beside last month's chart and align the surveyed marks.",
+            "turn": "On the new sheet the ocean has receded from the harbor mouth."
+          },
+          {
+            "viewpoint": "Maren",
+            "place": "map office",
+            "start": "The two sheets disagree. I can see the harbor below.",
+            "action": "I check the scale and look from the chart to the actual boats, trying to account for the discrepancy.",
+            "turn": "I spot Elder on his usual walk along the harbor."
+          },
+          {
+            "viewpoint": "Maren",
+            "place": "harbor",
+            "start": "Elder is on the shore beneath my office.",
+            "action": "I go down to Elder and show him the discrepancy at the harbor mouth.",
+            "turn": "I ask him to walk the shore and check what the chart shows."
+          }
+        ]
+      },
+      {
+        "title": "Verification",
+        "scenes": [
+          {
+            "viewpoint": "Maren",
+            "place": "coastal road",
+            "start": "I need my own observations from the original survey station.",
+            "action": "I drive the coastal road with my field journal and brass dividers, then continue on foot.",
+            "turn": "I reach the northern headland."
+          },
+          {
+            "viewpoint": "Maren",
+            "place": "northern headland",
+            "start": "My charts disagree about the position of the water.",
+            "action": "I measure the actual waterline and record the measurements in my field journal.",
+            "turn": "I set my brass dividers against the field notes."
+          },
+          {
+            "viewpoint": "Maren",
+            "place": "northern headland",
+            "start": "I have the day's readings and both sets of chart positions.",
+            "action": "I compare my measurements with each chart, checking the baseline twice.",
+            "turn": "The actual waterline matches neither the old chart nor the new one."
+          }
+        ]
+      },
+      {
+        "title": "The Edge",
+        "scenes": [
+          {
+            "viewpoint": "Maren",
+            "place": "map office",
+            "start": "My measurements agree with neither sheet.",
+            "action": "I return to the map office, lay out the field journal and prepare a clean sheet for the coast I measured.",
+            "turn": "I reach for my drafting pen."
+          },
+          {
+            "viewpoint": "Maren",
+            "place": "map office",
+            "start": "The clean chart lies on the drafting table.",
+            "action": "I draw the measured coastline. My pen works over land but will not hold ink where the ocean should be.",
+            "turn": "The last stroke vanishes over water."
+          },
+          {
+            "viewpoint": "Maren",
+            "place": "map office",
+            "start": "The ink will not stay in the place meant for the ocean.",
+            "action": "I try to finish the chart, testing my pen against the same line on land and sea.",
+            "turn": "I leave the map unfinished, blank where the ocean should be."
+          }
+        ]
+      }
+    ]
+  },
+  "scenes_per_chapter": 3,
+  "target_words": 5850,
+  "revision_limit": 1,
+  "quality": "author"
+}

@@ -1,0 +1,111 @@
+{
+  "premise": "I am Mara, the keeper of a lighthouse. Solve the mystery of the missing bell key in my voice. I cannot use my injured left hand. Oren knows nothing about the note before I tell him in chapter two. Keep the solution mundane and show the bell ringing again.",
+  "outline": {
+    "title": "The Silent Bell",
+    "style": "First person from Mara's perspective, past tense. Concrete, spare language.",
+    "setting": "One evening in a small lighthouse. The lamp is lit but the fog bell is locked.",
+    "entities": [
+      {
+        "name": "lamp room",
+        "kind": "place",
+        "description": "The room at the top of the lighthouse, with a logbook on the desk."
+      },
+      {
+        "name": "landing",
+        "kind": "place",
+        "description": "The landing outside the lamp room. A heavy fog bell hangs here."
+      },
+      {
+        "name": "Mara",
+        "kind": "character",
+        "description": "I keep the light. My left hand is bandaged and unusable tonight."
+      },
+      {
+        "name": "Oren",
+        "kind": "character",
+        "description": "An apprentice who is due to relieve me after sunset."
+      },
+      {
+        "name": "key",
+        "kind": "object",
+        "description": "A brass key unlocks the bell mechanism."
+      },
+      {
+        "name": "logbook",
+        "kind": "object",
+        "description": "A notebook that records changes of watch."
+      },
+      {
+        "name": "bell",
+        "kind": "object",
+        "description": "A hand-operated fog bell with a locking pin."
+      }
+    ],
+    "viewpoints": [
+      "Mara"
+    ],
+    "chapters": [
+      {
+        "title": "The Empty Hook",
+        "required_phrases": [
+          "LOOK BELOW"
+        ],
+        "forbidden_phrases": [
+          "Oren",
+          "floorboard"
+        ],
+        "scenes": [
+          {
+            "viewpoint": "Mara",
+            "place": "lamp room",
+            "start": "I am alone on watch. My bandaged left hand is useless.",
+            "action": "With only my right hand available, I discover the brass bell key missing.",
+            "turn": "I turn to the closed logbook for an answer."
+          },
+          {
+            "viewpoint": "Mara",
+            "place": "lamp room",
+            "start": "The hook is empty and I am still alone.",
+            "action": "I open the logbook, read the private note LOOK BELOW and keep its words to myself.",
+            "turn": "Still alone, I promise myself I will sound the bell before the ferry passes."
+          }
+        ]
+      },
+      {
+        "title": "Relief",
+        "required_phrases": [
+          "LOOK BELOW",
+          "right hand"
+        ],
+        "forbidden_phrases": [
+          "with my left hand"
+        ],
+        "scenes": [
+          {
+            "viewpoint": "Mara",
+            "place": "landing",
+            "start": "Oren arrives at the landing knowing nothing about the note.",
+            "action": "I, Mara, speak the exact words LOOK BELOW to Oren. He listens.",
+            "turn": "Only then does Oren point to the loose floorboard. Leave the key hidden.",
+            "phrases_in_order": [
+              "Oren",
+              "LOOK BELOW",
+              "floorboard"
+            ]
+          },
+          {
+            "viewpoint": "Mara",
+            "place": "landing",
+            "start": "The ferry is approaching. My left hand is still unusable.",
+            "action": "With my right hand I retrieve the key from beneath the floorboard myself and unlock the bell.",
+            "turn": "I ring the bell before the ferry passes."
+          }
+        ]
+      }
+    ]
+  },
+  "scenes_per_chapter": 2,
+  "target_words": 920,
+  "revision_limit": 1,
+  "quality": "author"
+}
