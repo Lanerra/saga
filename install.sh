@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 
-source_sum=06498c1fb4b1627f66abc1eedfec1144d4a4b5e6388e2bdf61b8d1b8fd47ca86
+source_sum=8c50e0b0daeaea2b8d4de75c1857e2f62ba6f6936e7ffe93cc740be838a8cc2e
 
 usage() {
     cat <<'HELP'
