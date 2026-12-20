@@ -3,9 +3,18 @@ from pathlib import Path
 
 import pytest
 
+from saga import content
 from saga.content import ContentManager
 from saga.library import DATABASE, approve, open_library
 from saga.story import Project
+
+
+def break_publication(patch: pytest.MonkeyPatch, failure: object) -> None:
+    """Fail the step that gives a finished file its name on this platform."""
+    if hasattr(os, "O_TMPFILE"):
+        patch.setattr(os, "link", failure)
+    else:
+        patch.setattr(content, "_rename_exclusive", failure)
 
 
 def test_project_creation_and_approval_are_exclusive(
@@ -62,7 +71,10 @@ def test_approval_interruption_leaves_a_candidate_or_a_complete_approval(
 
     with candidate.lock():
         with monkeypatch.context() as patch:
-            patch.setattr(os, operation, interrupted)
+            if operation == "link":
+                break_publication(patch, interrupted)
+            else:
+                patch.setattr(os, operation, interrupted)
             with pytest.raises(OSError, match="disk full"):
                 approve(candidate, project)
         assert candidate.read("book.json") == original
@@ -137,7 +149,7 @@ def test_link_failure_leaves_no_partial_file(
     def fail(*args: object, **kwargs: object) -> None:
         raise OSError("publication failed")
 
-    monkeypatch.setattr(os, "link", fail)
+    break_publication(monkeypatch, fail)
     with pytest.raises(OSError, match="publication failed"):
         files.write("chapters/001.md", b"Complete text")
     assert list((files.root / "chapters").iterdir()) == []
