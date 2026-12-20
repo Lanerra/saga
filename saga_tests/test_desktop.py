@@ -1,0 +1,359 @@
+import os
+from collections.abc import Iterator
+from pathlib import Path
+
+import pytest
+
+from saga.content import ContentManager
+from saga.story import Book, Project, SceneChapter
+
+from .conftest import create_book
+from .examples import FIRST, SECOND, Responses, StoryGraph
+from .test_scenes import MEMORY, MISS, OPENING
+
+
+async def test_desktop_snapshot_keeps_draft_separate_from_accepted_text(
+    tmp_path: Path, project: Project, planned_book: Book
+) -> None:
+    from saga.desktop.books import snapshot
+
+    files = create_book(tmp_path, project.model_copy(update={"book": planned_book}))
+    graph = StoryGraph()
+    empty = snapshot(files.root)
+    assert empty.project and not empty.held and not empty.chapters
+    await Responses(OPENING, SECOND, MISS).write(files, graph, command="preview")
+    state = snapshot(files.root)
+    assert not state.chapters and state.words == 0 and state.held
+    assert state.held.scenes == [OPENING, SECOND]
+    assert state.held.review.coverage == [1, 0, 1, 2]
+    assert state.held.review.blocked(planned_book)
+    assert state.expected != empty.expected
+    await Responses(MEMORY).write(files, graph, command="accept")
+    accepted = snapshot(files.root)
+    assert not accepted.held and accepted.expected != state.expected
+    assert len(accepted.chapters) == 1 and accepted.chapters[0].scenes == [OPENING, SECOND]
+    assert FIRST in accepted.chapters[0].scenes[0] and not accepted.complete
+
+
+@pytest.fixture(scope="session")
+def application() -> Iterator[object]:
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication.instance() or QApplication([])
+    yield app
+
+
+def test_plan_form_updates_two_chapters_without_losing_cast_or_other_scenes(
+    application: object, planned_book: Book
+) -> None:
+    from saga.desktop.editors import PlanEditor
+
+    editor = PlanEditor(planned_book)
+    editor.title.setText("Both banks")
+    editor.scenes[0].action.setPlainText("Ada pays Ben.")
+    editor.chapter.setCurrentIndex(1)
+    editor.scenes[1].turn.setPlainText("Ben walks up the steps.")
+    revised = editor.value()
+    assert revised.outline.title == "Both banks"
+    assert revised.outline.entities == planned_book.outline.entities
+    first, second = revised.outline.chapters
+    assert isinstance(first, SceneChapter) and isinstance(second, SceneChapter)
+    assert first.scenes[0].action == "Ada pays Ben."
+    assert second.scenes[1].turn == "Ben walks up the steps."
+    assert second.scenes[0].action == "Ada releases the rope."
+    assert planned_book.outline.title == "The Fare"
+    editor.close()
+
+
+def test_new_story_has_sensible_first_book_defaults(application: object) -> None:
+    from saga.desktop.editors import NewStory
+
+    dialog = NewStory()
+    dialog.premise.setPlainText("A train vanishes.")
+    dialog.voice.setText("First person")
+    request = dialog.value()
+    assert "A train vanishes." in request.premise and "First person" in request.premise
+    assert request.chapters == 2 and request.scenes == 2 and request.words == 1600
+    assert not request.strict and request.revisions == 1
+    dialog.close()
+
+
+def test_exact_scene_edit_preserves_the_selected_draft_and_other_scene(application: object) -> None:
+    from saga.desktop.editors import EditScene
+    from saga.draft import Replacement, Revision
+
+    dialog = EditScene([FIRST, SECOND])
+    dialog.scene.setCurrentIndex(1)
+    dialog.mode.setCurrentIndex(1)
+    dialog.direction.setPlainText("End sooner")
+    instruction = dialog.value()
+    assert isinstance(instruction, Revision)
+    assert instruction.scene == 2 and instruction.redraft and instruction.repair == "End sooner"
+    dialog.mode.setCurrentIndex(2)
+    dialog.text.setPlainText("A light.")
+    exact = dialog.value()
+    assert isinstance(exact, Replacement)
+    assert exact.scene == 2 and exact.old == SECOND and exact.apply(SECOND) == "A light."
+    dialog.close()
+
+
+def test_setup_presets_isolate_provider_keys_and_never_save_on_cancel(
+    application: object, tmp_path: Path
+) -> None:
+    from saga.desktop.profiles import Shelf
+    from saga.desktop.setup import Setup
+
+    shelf = Shelf(tmp_path / "data", tmp_path / "config")
+    setup = Setup(shelf)
+    assert setup.writer.url.text() == "http://127.0.0.1:11434/v1"
+    setup.writer.key.setText("private")
+    setup.provider.setCurrentText("LM Studio")
+    assert setup.writer.url.text() == "http://127.0.0.1:1234/v1" and not setup.writer.key.text()
+    setup.provider.setCurrentText("llama.cpp")
+    assert setup.writer.url.text() == "http://127.0.0.1:8080/v1"
+    setup.writer.models.setCurrentText("creative")
+    assert setup.settings().model == "creative" and setup.settings().neo4j_uri is None
+    setup.reject()
+    assert shelf.defaults() is None
+
+
+def test_desktop_worker_runs_outside_gui_and_delivers_to_main_thread(application: object) -> None:
+    import threading
+    from collections.abc import Callable
+
+    from PySide6.QtCore import QEventLoop, QTimer
+    from PySide6.QtWidgets import QWidget
+
+    from saga.desktop.jobs import Activity
+
+    window = QWidget()
+    job = Activity(window)
+    main = threading.get_ident()
+    results: list[int] = []
+    loop = QEventLoop()
+
+    async def process(progress: Callable[[str], None]) -> int:
+        progress("Working")
+        return threading.get_ident()
+
+    def complete(value: int) -> None:
+        results.extend([value, threading.get_ident()])
+        loop.quit()
+
+    QTimer.singleShot(5000, loop.quit)
+    job.start(process, complete)
+    assert job.busy
+    loop.exec()
+    assert len(results) == 2 and results[0] != main and results[1] == main
+    assert not job.busy
+    window.close()
+
+
+def test_review_page_escapes_prose_and_keeps_missed_events_visible(
+    application: object, tmp_path: Path, project: Project, planned_book: Book
+) -> None:
+    from saga.content import ContentManager
+    from saga.desktop.books import ChapterText, Story
+    from saga.desktop.reader import Reader, render_hits
+    from saga.memory import Passage
+    from saga.story import Assessment, Finding
+
+    manuscript = "Ada walks. <img src='some-file'>\n\nShe waves."
+    issue = Finding(scene=1, repair="Restore <the coin>.", blocking=True)
+    draft = ChapterText(
+        1,
+        [manuscript, SECOND],
+        Assessment(issues=[issue], coverage=[0, 2, 1, 2], transitions=[True]),
+        [],
+        [],
+    )
+    story = Story(
+        ContentManager(tmp_path),
+        planned_book,
+        project=project.model_copy(update={"book": planned_book}),
+        held=draft,
+    )
+    view = Reader()
+    view.load(story)
+    assert "<img src='some-file'>" in view.manuscript.toPlainText()
+    assert "Restore <the coin>." in view.review.toPlainText()
+    assert "Ben offers Ada a coin." in view.review.toPlainText()
+    assert "She waves." in view.review.toPlainText()
+    assert not view.search.isEnabled()
+    assert "&lt;img" in render_hits([Passage(1, 1, 1, manuscript)])
+    view.close()
+
+
+def test_window_reopens_book_and_shows_approval_only_for_new_plans(
+    application: object, tmp_path: Path, planned_book: Book
+) -> None:
+    from saga.content import ContentManager
+    from saga.desktop.profiles import Shelf
+    from saga.desktop.window import Window
+
+    shelf = Shelf(tmp_path / "data", tmp_path / "config")
+    files = ContentManager(shelf.new_path())
+    files.create()
+    files.write("book.json", planned_book.model_dump_json().encode())
+    window = Window(shelf)
+    window.show()
+    assert window.library.count() == 1
+    window.open_book(files.root)
+    assert window.reader.story and window.reader.story.plan.outline.title == "The Fare"
+    assert window.edit.isVisible() and window.advance.isVisible()
+    assert window.advance.text() == "Approve and draft"
+    assert not window.accept.isVisible()
+    assert not window.export.isVisible()
+    window.close()
+
+
+def test_scene_edits_survive_switching_mode_and_scene(application: object) -> None:
+    from saga.desktop.editors import EditScene
+
+    dialog = EditScene([FIRST, SECOND])
+    dialog.mode.setCurrentIndex(2)
+    dialog.text.setPlainText("Different opening.")
+    dialog.scene.setCurrentIndex(1)
+    assert dialog.text.toPlainText() == SECOND.replace("\r\n", "\n")
+    dialog.mode.setCurrentIndex(0)
+    dialog.scene.setCurrentIndex(0)
+    assert dialog.text.toPlainText() == FIRST
+    dialog.mode.setCurrentIndex(2)
+    assert dialog.text.toPlainText() == "Different opening."
+    dialog.close()
+
+
+def test_desktop_command_has_offline_help_and_checks_display() -> None:
+    from .test_cli import invoke
+
+    result = invoke("desktop", "--help")
+    assert result.returncode == 0 and "desktop" in result.stdout
+    unavailable = invoke("desktop")
+    assert unavailable.returncode == 1 and "graphical session" in unavailable.stderr
+
+
+def test_worker_recovers_after_immediate_cancellation(application: object) -> None:
+    import asyncio
+    from collections.abc import Callable
+
+    from PySide6.QtCore import QEventLoop, QTimer
+    from PySide6.QtWidgets import QWidget
+
+    from saga.desktop.jobs import Activity
+
+    view = QWidget()
+    activity = Activity(view)
+    loop = QEventLoop()
+    timer = QTimer()
+    timer.timeout.connect(loop.quit)
+    timer.start(5000)
+    stopped: list[str] = []
+    finished: list[int] = []
+
+    def failed(message: str) -> None:
+        stopped.append(message)
+        loop.quit()
+
+    def done(number: int) -> None:
+        finished.append(number)
+        loop.quit()
+
+    activity.failed.connect(failed)
+
+    async def slow(progress: Callable[[str], None]) -> int:
+        await asyncio.sleep(10)
+        return -1
+
+    async def fast(progress: Callable[[str], None]) -> int:
+        return 5
+
+    for _ in range(10):
+        activity.start(slow, done)
+        activity.cancel()
+        loop.exec()
+        assert not activity.busy
+        activity.start(fast, done)
+        loop.exec()
+        assert not activity.busy
+
+    assert finished == [5] * 10
+    assert len(stopped) == 10 and all("Stopped." in message for message in stopped)
+    view.close()
+
+
+async def test_export_copy_is_exact_and_preserves_other_files(
+    files: ContentManager, tmp_path: Path
+) -> None:
+    from saga.desktop.books import snapshot
+
+    from .examples import PLAN, REVIEW
+
+    graph = StoryGraph()
+    await Responses(PLAN, FIRST, SECOND, REVIEW).write(files, graph)
+    story = snapshot(files.root)
+    target = tmp_path / "My story.md"
+    with pytest.raises(ValueError, match="Finish"):
+        story.export(target)
+    assert not target.exists()
+    await Responses(PLAN, "Ben and Ada row.", "Dawn.", REVIEW).write(files, graph)
+    story = snapshot(files.root)
+    assert story.export(target) == target
+    assert target.read_bytes() == story.export().read_bytes()
+    assert target.stat().st_mode & 0o777 == 0o600
+    target.write_bytes(b"Author's separate edits")
+    with pytest.raises(FileExistsError):
+        story.export(target)
+    assert target.read_bytes() == b"Author's separate edits"
+
+
+def test_failed_planning_keeps_the_premise_for_retry(application: object, tmp_path: Path) -> None:
+    from PySide6.QtCore import QEventLoop, QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from saga.config.settings import Services
+    from saga.desktop.editors import NewStory
+    from saga.desktop.profiles import Shelf
+    from saga.desktop.window import Window
+
+    shelf = Shelf(tmp_path / "data", tmp_path / "options")
+    shelf.save(Services(model="writer", max_request_bytes=1))
+    window = Window(shelf)
+    window.show()
+    seen: list[str] = []
+    loop = QEventLoop()
+    window.activity.failed.connect(loop.quit)
+
+    def enter() -> None:
+        dialog = QApplication.activeModalWidget()
+        assert isinstance(dialog, NewStory)
+        seen.append(dialog.premise.toPlainText())
+        if len(seen) == 1:
+            dialog.premise.setPlainText("The lost notebook.")
+            dialog.accept()
+        else:
+            dialog.reject()
+
+    QTimer.singleShot(0, enter)
+    window.create_story()
+    QTimer.singleShot(5000, loop.quit)
+    loop.exec()
+    assert not window.activity.busy and not shelf.books.exists()
+    QTimer.singleShot(0, enter)
+    window.create_story()
+    window.close()
+    assert seen == ["", "The lost notebook."]
+
+
+def test_long_title_fits_and_has_the_full_accessible_name(application: object) -> None:
+    from saga.desktop.widgets import BookTitle
+
+    view = BookTitle()
+    name = "The Clockwork Tower and Its Many Hidden Rooms"
+    view.resize(185, 50)
+    view.display(name)
+    view.show()
+    assert view.text().endswith("…") and view.accessibleName() == name
+    view.resize(1400, 50)
+    assert view.text() == name
+    view.close()

@@ -1,0 +1,124 @@
+{
+  "premise": "Iris makes a round of repairs in a riverside town from dawn until dusk. A seemingly mundane morning errand makes a rescue possible at the end. Give each errand its own scene. Keep earlier errands out of the three middle chapters.",
+  "outline": {
+    "title": "The Rounds",
+    "style": "Contemporary realist fiction, close third person on Iris, past tense. Clear, concrete language and restrained dialogue.",
+    "setting": "A small town along a wide river, on a single rainy day in April.",
+    "entities": [
+      {
+        "name": "boathouse",
+        "kind": "place",
+        "description": "A timber building by the river with a bench for small repairs and a slipway below."
+      },
+      {
+        "name": "bakery",
+        "kind": "place",
+        "description": "A shop selling bread to early commuters, with a single brick oven."
+      },
+      {
+        "name": "clock tower",
+        "kind": "place",
+        "description": "A narrow municipal tower with an iron bell above an old mechanical clock."
+      },
+      {
+        "name": "cinema",
+        "kind": "place",
+        "description": "A one-screen movie theatre with a hand-operated projector."
+      },
+      {
+        "name": "Iris",
+        "kind": "character",
+        "description": "A town caretaker who has the keys to several buildings and does repairs herself."
+      },
+      {
+        "name": "Joel",
+        "kind": "character",
+        "description": "A baker waiting for the morning delivery to go out on time."
+      },
+      {
+        "name": "Finn",
+        "kind": "character",
+        "description": "A young child who lives in a cottage on the opposite bank."
+      },
+      {
+        "name": "life jacket",
+        "kind": "object",
+        "description": "A flotation aid small enough for a child."
+      },
+      {
+        "name": "projector",
+        "kind": "object",
+        "description": "An old film projector with a habit of jamming behind the lens."
+      }
+    ],
+    "viewpoints": [
+      "Iris"
+    ],
+    "chapters": [
+      {
+        "title": "Inventory",
+        "scenes": [
+          {
+            "viewpoint": "Iris",
+            "place": "boathouse",
+            "start": "At dawn Iris starts her rounds with the only child-sized life jacket.",
+            "action": "Iris inspects the orange jacket, reads the code WREN-63 stitched inside its collar aloud and puts it in a dented tea chest beneath the workbench.",
+            "turn": "Iris closes the chest."
+          }
+        ]
+      },
+      {
+        "title": "First Batch",
+        "scenes": [
+          {
+            "viewpoint": "Iris",
+            "place": "bakery",
+            "start": "At breakfast Joel is trapped by an oven with a jammed door hinge.",
+            "action": "Iris and Joel free the hinge and finish baking the sourdough. Stay entirely with the oven and bread.",
+            "turn": "They hand warm loaves to the queue."
+          }
+        ]
+      },
+      {
+        "title": "The Striking Train",
+        "scenes": [
+          {
+            "viewpoint": "Iris",
+            "place": "clock tower",
+            "start": "At noon the clock is losing time and its bells fail to strike.",
+            "action": "Iris mends the brass gear and resets the escapement. Stay with the clock repair.",
+            "turn": "The mechanism chimes correctly."
+          }
+        ]
+      },
+      {
+        "title": "Matinee",
+        "scenes": [
+          {
+            "viewpoint": "Iris",
+            "place": "cinema",
+            "start": "During the afternoon comedy a strip of film has jammed in the projector.",
+            "action": "Iris frees the film, splices the torn frames and restarts the comedy to laughter.",
+            "turn": "The show finishes inside the cinema."
+          }
+        ]
+      },
+      {
+        "title": "The Last Crossing",
+        "scenes": [
+          {
+            "viewpoint": "Iris",
+            "place": "boathouse",
+            "start": "At dusk the rising river strands Finn, a small child, on a pier.",
+            "action": "Iris retrieves the small buoyancy vest inspected at daybreak. Show its exact hiding place, color and original identification code. She fits it to Finn and rows the child to safety.",
+            "turn": "Iris and Finn step onto dry land."
+          }
+        ]
+      }
+    ]
+  },
+  "scenes_per_chapter": 1,
+  "target_words": 1200,
+  "revision_limit": 1,
+  "quality": "author"
+}

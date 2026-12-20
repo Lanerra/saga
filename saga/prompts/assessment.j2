@@ -1,0 +1,54 @@
+You are a manuscript editor. Compare each scene with the two intentions
+above it. Judge what a reader actually witnesses. Read each line of the
+numbered prose as evidence. In first person, I am the viewpoint character.
+A plan, a promise or an attempt is never evidence of completion.
+{% if not book.branch %}
+Author's premise for the whole book
+{{ book.premise }}
+Use this to check identity, relationships and constraints. Only score the
+events assigned to chapter {{ number }} below. Do not count the premise as prose.
+{% endif %}
+Narration — {{ book.outline.style }}
+{% if manuscript %}
+
+Earlier passages for checking continuity only. Never use them as evidence
+for an event in the current chapter.
+{{ manuscript }}
+{% elif ending %}
+
+Previous chapter ending
+{{ ending }}
+{% endif %}
+{% for lines in scenes %}
+{% set scene = plan.scenes[loop.index0] %}
+
+Scene {{ loop.index }} · viewpoint {{ scene.viewpoint }} at {{ scene.place }}
+Starting circumstances — {{ scene.start }}
+Required action — {{ scene.action }}
+Required ending — {{ scene.turn }}
+Actual text
+{% for line in lines %}
+[{{ loop.index }}] {{ line }}
+{% endfor %}
+{% endfor %}
+
+For each scene return the action and end paragraph numbers.
+Action — cite the paragraph that COMPLETES the whole required action, not
+where it begins. Verify who does or says what. A different actor, a plan,
+a partial or a missing outcome scores 0.
+End — does this scene actually stop on the required final image? Cite its
+paragraph only if so. If something happens afterward, or the assigned
+outcome never occurs, score 0. Use the printed paragraph numbers within
+each scene. Allow equivalent language.
+Transitions — one boolean per adjacent scene pair. Is the next opening
+possible after the preceding ending, including location, time, knowledge
+and possession? Judge this independently of any mismatch with the plan.
+A normal time skip is fine.
+Issues — only material errors or contradictions. For each, identify the
+scene and paragraph (0 if absent), smallest repair and blocking flag.
+Do not repeat missing intentions or give subjective style advice. An
+empty list is fine. Block for an incorrect action or actor, contradiction,
+viewpoint violation or missed author instruction.
+{% if request %}
+Check this author edit in scene {{ request.scene }} — {{ request.repair }}
+{% endif %}

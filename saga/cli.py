@@ -1,0 +1,148 @@
+"""Writer commands. Inspection and export require neither settings nor a live service."""
+
+import argparse
+import asyncio
+import sqlite3
+import sys
+
+import httpx
+from neo4j import AsyncDriver
+from neo4j.exceptions import DriverError, Neo4jError
+from pydantic import ValidationError
+
+from .branch import create_branch
+from .config.settings import Settings
+from .content import ContentManager
+from .graph import require_empty_graph
+from .inspection import inspect_book, report
+from .library import open_library
+from .model import Model
+from .service import BookRequest, graph_driver, propose, search, write
+from .story import Book, Finding
+
+
+def progress(message: str) -> None:
+    print(message, flush=True)
+
+
+async def bootstrap(files: ContentManager, options: argparse.Namespace, model: Model) -> None:
+    request = BookRequest(
+        premise=sys.stdin.read(16001) if options.premise == "-" else options.premise,
+        chapters=options.chapters,
+        scenes=options.scenes,
+        words=options.words
+        if options.words is not None
+        else 650 * options.chapters * options.scenes,
+        revisions=options.revisions,
+        strict=options.strict,
+    )
+    progress("Planning the book")
+    candidate = await propose(files, request, model)
+    progress(
+        f"Proposed plan saved to {files.root / 'book.json'}. Correct any validation errors there before approval."
+    )
+    Book.model_validate(candidate.model_dump())
+
+
+async def generate(
+    files: ContentManager, options: argparse.Namespace, model: Model, driver: AsyncDriver
+) -> None:
+    from .draft import Action, Replacement, Revision
+
+    settings = model.settings
+    quick = options.command == "quick"
+    generating = options.command == "generate"
+    limit = options.limit if generating else None
+    command: Action = "generate" if quick else options.command
+    if generating and options.preview:
+        command = "preview"
+    note: Finding | Replacement | None = None
+    if command == "revise" and options.replace:
+        old, new = options.replace
+        note = Replacement(scene=options.scene, old=old, new=new)
+    elif command == "revise":
+        redraft = options.redraft is not None
+        instructions = options.redraft if redraft else options.instructions
+        if instructions == "-":
+            instructions = sys.stdin.read(2001)
+        note = Revision(scene=options.scene, repair=instructions, redraft=redraft)
+    if quick:
+        await require_empty_graph(driver, settings.neo4j_database)
+        await bootstrap(files, options, model)
+    await write(
+        files,
+        model,
+        driver,
+        command,
+        progress,
+        from_candidate=quick or (generating and options.from_candidate),
+        limit=limit,
+        note=note,
+    )
+    with files.lock(), open_library(files) as library:
+        report(library)
+        if quick:
+            progress(f"Manuscript saved to {library.export()}")
+
+
+async def run(options: argparse.Namespace) -> None:
+    files = ContentManager(options.project_dir)
+    if options.command == "branch":
+        with files.lock(), open_library(files) as parent:
+            create_branch(parent, ContentManager(options.to), options.after)
+        progress(
+            "Copied the opening. Edit future chapters in the new book.json and approve with a new empty database."
+        )
+        return
+    if options.command == "recall":
+        hits = await search(files, options.query, Settings)
+        if not hits:
+            progress("No matching passages in accepted chapters.")
+        for hit in hits:
+            progress(
+                f"Chapter {hit.number}, scene {hit.scene}, paragraph {hit.paragraph}\n{hit.text}"
+            )
+        return
+    if options.command in {"status", "export"}:
+        inspect_book(files, options)
+        return
+
+    settings = Settings()
+    async with httpx.AsyncClient(trust_env=False, timeout=None) as client:
+        model = Model(settings, client)
+        if options.command == "bootstrap":
+            await bootstrap(files, options, model)
+            progress(
+                "Review book.json, then run generate with --from-candidate and the same -p path."
+            )
+            return
+        async with graph_driver(settings) as driver:
+            await generate(files, options, model, driver)
+
+
+def execute(options: argparse.Namespace) -> None:
+    try:
+        asyncio.run(run(options))
+    except (KeyboardInterrupt, asyncio.CancelledError):
+        print(
+            "Cancelled. Resume approved books with generate and the same -p path.", file=sys.stderr
+        )
+        sys.exit(130)
+    except ValidationError as error:
+        sys.exit(f"Invalid {error.title}. {error}")
+    except (DriverError, Neo4jError) as error:
+        sys.exit(
+            f"Neo4j failed ({type(error).__name__}). Check the selected database and credentials."
+        )
+    except httpx.HTTPStatusError as error:
+        sys.exit(
+            f"Model service returned HTTP {error.response.status_code}. Check its request settings."
+        )
+    except httpx.HTTPError as error:
+        sys.exit(f"Model service failed ({type(error).__name__}). Check the configured endpoints.")
+    except TimeoutError:
+        sys.exit("Model request timed out. Check the server and SAGA_TIMEOUT_SECONDS.")
+    except BlockingIOError:
+        sys.exit("Project is busy. Wait for the other SAGA command to finish.")
+    except (ValueError, OSError, sqlite3.Error) as error:
+        sys.exit(f"SAGA stopped. {error}")

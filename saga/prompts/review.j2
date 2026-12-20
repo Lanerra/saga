@@ -1,0 +1,91 @@
+{% include "context.j2" %}
+
+Review the complete draft. In two sentences summarize only what happens here.
+In events write one short sentence per scene describing the main action and
+its result. Preserve distinctive details like signals, codes and hiding places.
+Use plain sentences without paragraph numbers in events.
+Exclude earlier history, plans and inferences about what will happen next.
+If the scene stops before a result, leave the result unresolved in the summary.
+{% for scene in scenes %}
+{% set intended = plan.scenes[loop.index0] %}
+
+Scene {{ loop.index }}
+Planned viewpoint and place — {{ intended.viewpoint }} at {{ intended.place }}
+Planned action — {{ intended.action }}
+Planned turn — {{ intended.turn }}
+Actual prose with paragraph numbers
+{% for line in scene %}
+[{{ loop.index }}] {{ line }}
+{% endfor %}
+Names available for facts in scene {{ loop.index }} — {{ present[loop.index0] | join(", ") or "none" }}
+{% endfor %}
+
+For each consequential change, cite its scene and paragraph number. Use the
+acting character as subject and the affected person, place or object as target.
+Use the subject again for a personal state without another named entity.
+Use only names available for that scene. Record location, condition (including
+injuries), possession, knowledge, promise, conflict, time or relationship.
+Record the final state of each, including any resolution, with precise terms.
+For possession use the item as target. For location use the place as target
+when available. Skip repetitive changes to the same person and object.
+When the text establishes a date, elapsed interval or deadline, give a time
+fact with the exact wording and its reference event.
+Only record a fact when its cited paragraph supports it. An empty list is fine.
+
+Author's premise
+{{ book.premise }}
+
+Narration — {{ book.outline.style }}
+
+Audit chapter {{ number }} line by line before you return issues.
+1. Read outside the dialogue. For first-person narration the viewpoint
+   character must narrate as “I”. If the narrator calls that character “she”
+   or “he” throughout, flag every affected scene. For third person, flag a
+   switch into first-person narration. Check tense and viewpoint too.
+2. Apply every instruction in the author's premise for chapter {{ number }}.
+   Check for forbidden mentions even in thoughts, dialogue and descriptions.
+   Check exact order, timing, quantities and consequences against the premise.
+3. For each line of dialogue, identify the speaker from the action and the
+   listener from the words. Flag a speaker calling someone by the speaker's
+   own name. Check who knows what.
+4. Compare named months and dates with elapsed days, weeks and seasons.
+   Follow people, objects and time across scenes. Flag impossible moves,
+   repeated actions and missing turns. The premise and accepted history take
+   priority over a plan.
+{% if number < book.outline.chapters|length %}
+Keep the main conflict open. Do not ask for a final resolution here.
+{% endif %}
+In coverage return one integer per required outcome, in the order listed above.
+Use the number of the paragraph in its assigned scene where the outcome is
+achieved. Use 0 for partial, missing, contradicted or merely planned outcomes.
+{% if chapter_plan.requirements and book.scenes_per_chapter > 1 %}
+Judge each item against ONLY the numbered prose of its assigned scene. An
+event shown elsewhere, performed by a different actor or found only in the
+plan scores 0. Flag the scenes needing repair. Distinguish a promise from
+its fulfillment. Check that later events have not already happened.
+{% for goal in goals %}
+{{ loop.index }}. In scene {{ goal.scene }} only — {{ goal.outcome }}
+{% endfor %}
+{% endif %}
+Check the whole beat too, including the last action and the ending location.
+Compare literal codes and signals character by character with the actual prose.
+When the author specifies an ending image, check the final line. Flag later
+actions, a change of location or a prediction of future events after it.
+Never infer arrival from setting out or success from an attempt.
+{% if request %}
+
+Check this author request for scene {{ request.scene }} against the actual text.
+Report a blocking finding if the requested edit is still missing.
+{{ request.repair }}
+{% endif %}
+
+For each concrete failure, cite the offending words and give one specific repair
+in the affected scene. Mark blocking true for a missed requirement, violation
+of the author's instructions or contradiction of established facts. Other
+editorial suggestions are nonblocking. Never change the author's instructions.
+Only flagged scenes will be rewritten. Skip matters of taste. If all checks pass,
+return an empty issues list.
+
+Keep the report concise. Summary under 60 words. Each event under 30 words.
+Each fact describes one change in a single sentence. Do not quote whole
+paragraphs, copy the story into a field or include analysis.

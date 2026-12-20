@@ -1,50 +1,28 @@
-# Python and analysis caches
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
 __pycache__/
 *.py[cod]
-.mypy_cache/
-.ruff_cache/
-
-# Test and coverage outputs
 .coverage
-.coverage.*
 htmlcov/
-.pytest_cache/
-
-# Local runtime data (including symlinked directories)
-/output
-/projects
-/neo4j
-/novel_output-*
-
-# OS files
+dist/
+build/
+*.egg-info/
 .DS_Store
-.venv
-/.venv-runtime
-/requirements.candidate.lock
 
-# Credentials and local agent/campaign state
+# Local credentials and manuscripts
 .env
 .env.*
-!/.env.example
-/.claude/settings.local.json
-/.saga-repair
-/.hermes
-/.clineignore
-/.aider*
-/.kilocode
-
-# Original author data remains local and is never a source payload
-/AIStory4.txt
-/story-text.txt
-/user_story_elements.ba*
-/chorus.md
-/story-test.txt
-/Bootstrap-KG-Ch4.png
-/User-KG-Ch4.png
-
-# Quarantined local sources require separate content review before inclusion
-/src
-/purge.sh
-/stats.sh
-/add_paths.sh
-/.clinerules/PROJECT_CONSTRAINTS.md
+!.env.example
+saga.env
+saga.env.*
+!saga.env.example
+/projects/
+/output/
+saga.sqlite*
+book.json
+branch.json
+**/chapters/*.md
+**/exports/novel_full.md
+work/

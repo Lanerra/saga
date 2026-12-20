@@ -1,0 +1,67 @@
+Write chapter {{ number }}, scene {{ position }} of {{ book.scenes_per_chapter }} in about {{ words }} words.
+{{ book.outline.style }}
+Viewpoint — {{ scene.viewpoint }} at {{ scene.place }}. Only {{ scene.viewpoint }}'s inner life is available.
+{% if premise and not book.branch %}
+Author's premise for the book
+{{ premise }}
+{% endif %}
+
+At the start of the book
+{{ setting }}
+{% for entity in cast %}
+{{ entity.name }} — {{ entity.description }}
+{% endfor %}
+{% if manuscript %}
+
+Earlier passages in story order. Treat them as observations at that time.
+Later prose can change what a person knows, holds or can do. Keep the
+facts without repeating the words.
+{{ manuscript }}
+{% endif %}
+{% if prior %}
+
+Immediately before this scene
+{{ prior }}
+{% endif %}
+{% if original %}
+
+Text to revise
+{{ original }}
+{% endif %}
+
+Write only this part of the story, in order.
+Starting circumstances — {{ scene.start }}
+Action — {{ scene.action }}
+Stop here — {{ scene.turn }}
+Make that the final beat on the page. Leave any reaction or next action unwritten.
+{% if following %}
+Reserved for the next scene. Do not begin this action here — {{ following }}
+{% endif %}
+{% if original %}
+
+Apply these edits to the original scene. Preserve the rest.
+{% elif issues %}
+Write this scene afresh following the author's direction.
+{% endif %}
+{% if issues %}
+{% for issue in issues %}
+* {{ issue }}
+{% endfor %}
+{% endif %}
+{% if scene.phrases_in_order %}
+{{ goals[(position-1)*2].phrase_rule }}
+{% endif %}
+{% if missing_phrases and position == book.scenes_per_chapter %}
+Include these exact words — {{ missing_phrases | join(" · ") }}
+{% endif %}
+{% if chapter_plan.forbidden_phrases %}
+Omit every mention of these strings, including in thoughts and dialogue — {{ chapter_plan.forbidden_phrases | join(" · ") }}
+{% endif %}
+
+Open in action or perception. Continue without recapping. Use concrete
+details and dialogue. Give each action and line of speech to the named
+person. Keep pronouns true to the speaker. Preserve exact names and codes.
+Match the time and what each character knows to the events on the page.
+Return only story paragraphs, without headings, notes or separators.
+Narration from the first line to the last — {{ book.outline.style }}
+In first person, {{ scene.viewpoint }} narrates as “I”.
