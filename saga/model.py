@@ -54,15 +54,19 @@ class Model:
         self.settings = settings
         self.client = client
 
-    async def _request(self, url: str, key: SecretStr, payload: dict[str, object]) -> bytes:
+    async def _request(
+        self, url: str, key: SecretStr, payload: dict[str, object], *, timeout: float | None
+    ) -> bytes:
         data = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode()
         if len(data) > self.settings.max_request_bytes:
             raise ValueError(f"Request needs {len(data)} bytes. Check SAGA_MAX_REQUEST_BYTES.")
         headers = {"Content-Type": "application/json"}
         if key:
             headers["Authorization"] = f"Bearer {key.get_secret_value()}"
-        async with asyncio.timeout(self.settings.timeout_seconds):
-            response = await self.client.post(url, content=data, headers=headers)
+        async with asyncio.timeout(timeout):
+            response = await self.client.post(
+                url, content=data, headers=headers, timeout=httpx.Timeout(30, read=timeout)
+            )
             response.raise_for_status()
         return response.content
 
@@ -86,7 +90,10 @@ class Model:
         if output:
             payload["response_format"] = {"type": "json_schema", "json_schema": output}
         data = await self._request(
-            self.settings.text_url + "/chat/completions", self.settings.api_key, payload
+            self.settings.text_url + "/chat/completions",
+            self.settings.api_key,
+            payload,
+            timeout=self.settings.timeout_seconds or None,
         )
         text = decode(Completion, data).choices[0].message.content
         if not text.strip() or re.search(r"</?(?:think|analysis|reasoning)>", text, re.IGNORECASE):
@@ -117,6 +124,7 @@ class Model:
             self.settings.embedding_url + "/api/embeddings",
             self.settings.embedding_key,
             {"model": self.settings.embedding_model, "prompt": text},
+            timeout=self.settings.embedding_timeout_seconds,
         )
         vector = decode(Embedding, data).embedding
         check_embedding(vector, self.settings.dimensions)
@@ -132,6 +140,7 @@ class Model:
                 self.settings.embedding_url + "/api/embed",
                 self.settings.embedding_key,
                 {"model": self.settings.embedding_model, "input": batch, "truncate": False},
+                timeout=self.settings.embedding_timeout_seconds,
             )
             results = decode(PassageEmbeddings, data).embeddings
             if len(results) != len(batch):

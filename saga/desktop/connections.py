@@ -62,7 +62,7 @@ async def check_embeddings(
         base + "/api/embeddings",
         json={"model": name, "prompt": "A quiet harbor."},
         headers={"Authorization": f"Bearer {key.get_secret_value()}"} if key else {},
-        timeout=writer.timeout_seconds,
+        timeout=httpx.Timeout(30, read=writer.embedding_timeout_seconds),
     )
     response.raise_for_status()
     vector = decode(Embedding, response.content).embedding

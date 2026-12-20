@@ -32,9 +32,17 @@ def problem(error: Exception) -> str:
         message = issue["msg"].removeprefix("Value error, ")
         return f"{location} — {message}" if location else message
     if isinstance(error, httpx.HTTPStatusError):
-        return f"Model service returned HTTP {error.response.status_code}. Check the address, key and model."
-    if isinstance(error, (httpx.TimeoutException, TimeoutError)):
-        return "The request timed out. Check the server or increase the timeout in Settings."
+        status = error.response.status_code
+        if status in (400, 422) and error.request.url.path.endswith("/chat/completions"):
+            return (
+                f"Writer rejected the request (HTTP {status}). Check JSON Schema support "
+                "and try a smaller output limit in Advanced generation settings."
+            )
+        return f"Model service returned HTTP {status}. Check the address, key and model."
+    if isinstance(error, httpx.TimeoutException):
+        return "The model service timed out. Check the server and your connection."
+    if isinstance(error, TimeoutError):
+        return "The request timed out. Check the server. For a slow writer, set Timeout to 0 in Settings."
     if isinstance(error, httpx.HTTPError):
         return "Could not reach the model service. Check the server address and try again."
     if isinstance(error, (DriverError, Neo4jError)):

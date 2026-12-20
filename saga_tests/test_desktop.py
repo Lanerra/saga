@@ -118,6 +118,54 @@ def test_setup_presets_isolate_provider_keys_and_never_save_on_cancel(
     assert shelf.defaults() is None
 
 
+def test_setup_can_adopt_new_limits_without_replacing_saved_preferences(
+    application: object, tmp_path: Path
+) -> None:
+    from saga.config.settings import Services
+    from saga.desktop.profiles import Shelf
+    from saga.desktop.setup import Setup
+
+    shelf = Shelf(tmp_path / "data", tmp_path / "config")
+    previous = Services(
+        model="writer",
+        max_tokens=8192,
+        timeout_seconds=300,
+        max_request_bytes=90_000,
+        prose_temperature=0.7,
+    )
+    shelf.save(previous)
+    setup = Setup(shelf)
+    setup.advanced.setChecked(True)
+    assert setup.settings() == previous
+    setup.reset_limits.click()
+    updated = setup.settings()
+    assert updated == previous.model_copy(update={"max_tokens": 65_536, "timeout_seconds": 0})
+    assert setup.timeout.text() == "No limit"
+    assert shelf.defaults() == previous
+    setup.finish(updated)
+    reopened = Setup(shelf)
+    assert reopened.settings() == updated
+    reopened.timeout.setValue(600)
+    assert reopened.settings().timeout_seconds == 600
+    reopened.reject()
+    assert shelf.defaults() == updated
+
+
+def test_writer_errors_distinguish_connection_and_generation_limits() -> None:
+    import httpx
+
+    from saga.desktop.widgets import problem
+
+    connection = problem(httpx.ConnectTimeout("private"))
+    assert "connection" in connection.lower() and "Settings" not in connection
+    assert "0" in problem(TimeoutError())
+    request = httpx.Request("POST", "http://localhost/v1/chat/completions")
+    response = httpx.Response(400, request=request, text="private")
+    rejected = problem(httpx.HTTPStatusError("private", request=request, response=response))
+    assert "400" in rejected and "output limit" in rejected.lower()
+    assert "private" not in connection + rejected
+
+
 def test_desktop_worker_runs_outside_gui_and_delivers_to_main_thread(application: object) -> None:
     import threading
     from collections.abc import Callable

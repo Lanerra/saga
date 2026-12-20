@@ -24,6 +24,8 @@ async def test_discover_and_check_real_request_shapes_with_separate_keys() -> No
         data = json.loads(req.content)
         if req.url.path == "/v1/chat/completions":
             assert data["response_format"]["type"] == "json_schema" and data["model"] == "writer"
+            assert data["max_tokens"] == 65_536
+            assert req.extensions["timeout"]["read"] is None
             return httpx.Response(
                 200,
                 json={
@@ -36,6 +38,7 @@ async def test_discover_and_check_real_request_shapes_with_separate_keys() -> No
                 },
             )
         assert data["model"] == "qwen:0.6b"
+        assert req.extensions["timeout"]["read"] == 300
         if req.url.path == "/api/embeddings":
             return httpx.Response(200, json={"embedding": [1.0, 0.0, -1.0]})
         assert req.url.path == "/api/embed" and data["truncate"] is False

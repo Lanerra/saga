@@ -81,6 +81,19 @@ clear findings. Exact wording rules always apply. **Characters** and
 **Memory** link to accepted passages. **Branch** copies an accepted opening
 to a separate book so you can try a different ending.
 
+### Reasoning models and slow replies
+
+SAGA allows up to **65,536 output tokens per reply** and waits for the
+writer to finish by default. Some models count reasoning toward that
+limit. If your server rejects the request, lower the output limit to
+leave room for the prompt in the model’s context window.
+
+Updates keep saved settings. To switch to the new defaults, open
+**Settings → Advanced generation settings**, select **Reset output and
+timeout**, then test and save. **No limit** lets the writer take as long
+as it needs. Choose **Stop** if the server stalls, or enter a positive
+timeout in seconds for unattended writing.
+
 ### Pause, update or uninstall
 
 - **Stop** interrupts work. Reopen the book from the library to continue
@@ -151,6 +164,13 @@ served model name, chat base URL, direct Bolt address, database and credentials.
 SAGA reads `saga.env` in the working directory. Environment variables with
 the `SAGA_` prefix take precedence. Story text goes to the selected model
 services. Use local endpoints to keep it on your machine.
+
+For existing `saga.env` files, set `SAGA_MAX_TOKENS=65536` and
+`SAGA_TIMEOUT_SECONDS=0` to use the new defaults. Zero disables the
+writing deadline. Press Ctrl+C to interrupt a stalled request. A positive
+value sets a deadline in seconds per model request. Connections and
+embeddings still have time limits when the writing deadline is off.
+`SAGA_MAX_REQUEST_BYTES` limits the input, including the JSON schema.
 
 For semantic recall, enable all three settings before approval. Use the
 Ollama base address without an API path. Leave them unset for graph and

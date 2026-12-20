@@ -259,6 +259,44 @@ async def test_rejected_embedding(vector: list[object]) -> None:
             await Model(settings, client).embed("summary")
 
 
+@pytest.mark.parametrize("use_example", [False, True])
+async def test_default_chat_allows_silent_reasoning_and_returns_only_prose(
+    use_example: bool,
+) -> None:
+    if use_example:
+        example = Path(__file__).parents[1] / "saga.env.example"
+        Path("saga.env").write_bytes(example.read_bytes())
+    settings = Settings(model="writer")
+
+    async def reply(request: httpx.Request) -> httpx.Response:
+        assert json.loads(request.content)["max_tokens"] == 65_536
+        limits = request.extensions["timeout"]
+        assert limits["read"] is None
+        assert all(0 < limits[phase] <= 30 for phase in ("connect", "write", "pool"))
+        await asyncio.sleep(0)
+        message = {"role": "assistant", "reasoning_content": "Private notes.", "content": FIRST}
+        return httpx.Response(
+            200, json={"choices": [{"finish_reason": "stop", "message": message}]}
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+        assert await Model(settings, client).prose("hello") == FIRST
+    assert settings.timeout_seconds == 0
+
+
+def test_timeout_allows_zero_but_rejects_negative_and_nonfinite_values() -> None:
+    Path("saga.env").write_text("SAGA_TIMEOUT_SECONDS=0\n")
+    settings = Settings(model="writer")
+    assert settings.timeout_seconds == 0
+    assert (
+        settings.binding == Settings(model="writer", timeout_seconds=300, max_tokens=8192).binding
+    )
+    for invalid in ("-1", "nan", "inf"):
+        Path("saga.env").write_text(f"SAGA_TIMEOUT_SECONDS={invalid}\n")
+        with pytest.raises(ValidationError, match="timeout_seconds"):
+            Settings(model="writer")
+
+
 async def test_request_size_and_time_limits() -> None:
     calls = []
 

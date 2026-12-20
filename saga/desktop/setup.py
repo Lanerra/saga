@@ -172,13 +172,19 @@ class Setup(QDialog):
         self.review = temperature(current.review_temperature)
         self.tokens = number(1, 10_000_000, current.max_tokens)
         self.request_limit = number(1, 1_000_000_000, current.max_request_bytes)
-        self.timeout = number(1, 86400, int(current.timeout_seconds))
+        self.timeout = number(0, 86_400, int(current.timeout_seconds))
+        self.timeout.setSpecialValueText("No limit")
+        self.timeout.setToolTip(
+            "Set to 0 to wait for the writer until it replies or you choose Stop."
+        )
+        self.reset_limits = button("Reset output and timeout", self.restore_limits)
         values.addRow("Planning temperature", self.planning)
         values.addRow("Writing temperature", self.prose)
         values.addRow("Review temperature", self.review)
-        values.addRow("Output limit (tokens)", self.tokens)
         values.addRow("Request limit (bytes)", self.request_limit)
+        values.addRow("Output limit (tokens)", self.tokens)
         values.addRow("Timeout (seconds)", self.timeout)
+        values.addRow("", self.reset_limits)
         fields.addWidget(options)
         fields.addStretch()
         self.pages.addWidget(scroll(writing))
@@ -258,6 +264,11 @@ class Setup(QDialog):
         self.writer.reset()
         self.writer.url.setText(PROVIDERS[name])
         self.status.clear()
+
+    def restore_limits(self) -> None:
+        defaults = Services(model="writer")
+        self.tokens.setValue(defaults.max_tokens)
+        self.timeout.setValue(int(defaults.timeout_seconds))
 
     def busy(self, working: bool) -> None:
         self.pages.setDisabled(working)
