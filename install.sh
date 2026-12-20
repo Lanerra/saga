@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 
-source_sum=415a329798c62109f4b5b53b316aec64c990e9153bf164b64c1c17d7a2d87cfc
+source_sum=042c89bd70966a74f00f4c7beae4cde917b259f3588a6845c0df616d3565001c
 
 usage() {
     cat <<'HELP'
@@ -82,7 +82,7 @@ get_source() {
             tar -xf - -C "$stage/source"
     else
         curl -q -fsSL --proto '=https' --proto-redir '=https' --retry 3 --connect-timeout 25 \
-            https://codeload.github.com/Lanerra/saga/tar.gz/refs/heads/main -o "$stage/saga.tar.gz"
+            https://codeload.github.com/Lanerra/saga/tar.gz/refs/heads/master -o "$stage/saga.tar.gz"
         tar -xzf "$stage/saga.tar.gz" -C "$stage/source" --strip-components=1 --no-same-owner
         rm -- "$stage/saga.tar.gz"
     fi

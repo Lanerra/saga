@@ -12,7 +12,7 @@ OpenAI-compatible server with JSON Schema support. SAGA uses the model you
 choose. It does not download model weights.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/Lanerra/saga/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Lanerra/saga/master/install.sh | bash
 ```
 
 The [installer](install.sh) prepares Python, the desktop, Java and private
@@ -36,7 +36,7 @@ as ext4 with hard links and unnamed temporary files.
 To review the script before executing it, download it first.
 
 ```bash
-curl -fsSLo saga-install.sh https://raw.githubusercontent.com/Lanerra/saga/main/install.sh
+curl -fsSLo saga-install.sh https://raw.githubusercontent.com/Lanerra/saga/master/install.sh
 less saga-install.sh
 bash saga-install.sh
 ```

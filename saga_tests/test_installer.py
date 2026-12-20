@@ -1,5 +1,6 @@
 import fcntl
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -19,6 +20,14 @@ def install(home: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
         text=True,
         timeout=600 if "--no-launch" in arguments else 10,
     )
+
+
+def test_public_installer_and_source_use_the_release_branch() -> None:
+    guide = (ROOT / "README.md").read_text()
+    scripts = re.findall(r"https://raw\.githubusercontent\.com/\S+/install\.sh", guide)
+    archives = re.findall(r"https://codeload\.github\.com/\S+", INSTALLER.read_text())
+    assert set(scripts) == {"https://raw.githubusercontent.com/Lanerra/saga/master/install.sh"}
+    assert set(archives) == {"https://codeload.github.com/Lanerra/saga/tar.gz/refs/heads/master"}
 
 
 def test_release_installer_matches_source_and_rejects_modified_packages(tmp_path: Path) -> None:
