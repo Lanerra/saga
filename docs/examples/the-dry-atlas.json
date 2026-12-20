@@ -1,0 +1,61 @@
+{
+  "premise": "Maren, a mapmaker, wakes to find the ocean missing from every chart. The harbor is dry. Ivo wants her to redraw the coast from memory before the noon bell. Maren must decide what she can honestly put on a chart that other people will trust.",
+  "target_words": 1600,
+  "scenes_per_chapter": 2,
+  "revision_limit": 1,
+  "quality": "author",
+  "outline": {
+    "title": "The Dry Atlas",
+    "style": "Quiet fantasy in first person, past tense. Maren narrates. Show fear through the small movements of her hands.",
+    "setting": "A cartographer’s workshop above the harbor road in Vell. Frost rims the windows on the morning of the last survey of winter.",
+    "entities": [
+      {"name": "Maren", "kind": "character", "description": "A mapmaker who trusts measured distances and signs every chart she sells."},
+      {"name": "Ivo", "kind": "character", "description": "A retired pilot who needs the harbor chart for the fleet due at noon."},
+      {"name": "workshop", "kind": "place", "description": "A room of pinned charts, dividers and drying ink above the harbor road."},
+      {"name": "harbor", "kind": "place", "description": "A basin of silt with a brass tide gauge bolted to the quay."},
+      {"name": "harbor chart", "kind": "object", "description": "Maren’s unfinished survey, held flat by four brass weights in the workshop."}
+    ],
+    "viewpoints": ["Maren"],
+    "chapters": [
+      {
+        "title": "Ink and Absence",
+        "scenes": [
+          {
+            "viewpoint": "Maren",
+            "place": "workshop",
+            "start": "Maren wakes to frost on the workshop window and notices the harbor chart shows no water.",
+            "action": "Maren pins three older charts beside the new one and compares their coastlines.",
+            "turn": "Every chart shows the same unbroken shore where the sea should curve inward."
+          },
+          {
+            "viewpoint": "Maren",
+            "place": "harbor",
+            "start": "Maren stands beside Ivo at the edge of the dry basin.",
+            "action": "Ivo asks Maren to draw the old channel from memory for the returning fleet.",
+            "turn": "Maren finds a wet handprint on the lowest rung of the tide gauge."
+          }
+        ]
+      },
+      {
+        "title": "Soundings",
+        "scenes": [
+          {
+            "viewpoint": "Maren",
+            "place": "harbor",
+            "start": "The handprint is wet, and the channel is still dry.",
+            "action": "Maren presses her palm to the print and measures the water rising under her fingers.",
+            "turn": "A thread of water reaches the first brass mark."
+          },
+          {
+            "viewpoint": "Maren",
+            "place": "workshop",
+            "start": "Ivo waits at the workshop door as the noon bell begins.",
+            "action": "Maren marks only the depth she measured and writes UNSURVEYED across the old channel.",
+            "turn": "Ivo lifts the harbor chart and holds the blank channel to the light.",
+            "phrases_in_order": ["UNSURVEYED"]
+          }
+        ]
+      }
+    ]
+  }
+}

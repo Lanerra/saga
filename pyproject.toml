@@ -36,7 +36,12 @@ module-name = "saga"
 module-root = ""
 source-include = [
     ".python-version",
-    "assets/saga-desktop.png",
+    "assets/*.png",
+    "docs/README.md",
+    "docs/cli/*.md",
+    "docs/desktop/*.md",
+    "docs/desktop/images/*.png",
+    "docs/examples/*.json",
     "install.sh",
     "saga.env.example",
     "saga_tests/**/*.py",
