@@ -518,6 +518,79 @@ async def test_paragraph_embeddings_check_batch_size_and_each_vector(vectors: ob
             await Model(settings, client).embed_passages(["a", "b"])
 
 
+@pytest.mark.parametrize(
+    ("url", "openai"),
+    [
+        ("http://localhost:11434", False),
+        ("http://localhost:8000/v1", True),
+        ("http://localhost:8000/v1/", True),
+        ("https://example.test/api/v1", True),
+        ("http://localhost:8000/v10", False),
+    ],
+)
+def test_embedding_protocol_follows_the_address(url: str, openai: bool) -> None:
+    settings = Settings(model="writer", embedding_url=url, embedding_model="test", dimensions=2)
+    assert settings.openai_embeddings is openai
+
+
+async def test_openai_embeddings_keep_input_order_and_send_the_key() -> None:
+    settings = Settings(
+        model="writer",
+        embedding_url="http://localhost:8000/v1",
+        embedding_model="test",
+        embedding_key=SecretStr("memory"),
+        dimensions=2,
+    )
+    seen: list[object] = []
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/v1/embeddings"
+        assert request.headers["authorization"] == "Bearer memory"
+        body = json.loads(request.content)
+        seen.append(body)
+        data = [
+            {"object": "embedding", "index": i, "embedding": [float(i + 1), 1.0]}
+            for i in range(len(body["input"]))
+        ]
+        return httpx.Response(200, json={"object": "list", "data": data[::-1], "usage": {}})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+        model = Model(settings, client)
+        assert await model.embed("one") == [1.0, 1.0]
+        texts = [f"p{n}" for n in range(33)]
+        vectors = await model.embed_passages(texts)
+    assert seen[0] == {"model": "test", "input": ["one"]}
+    assert [len(item["input"]) for item in seen[1:]] == [32, 1]  # type: ignore[index]
+    assert vectors[:2] == [[1.0, 1.0], [2.0, 1.0]] and vectors[32] == [1.0, 1.0]
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        [{"index": 0, "embedding": [1.0, 0.0]}],
+        [{"index": 0, "embedding": [1.0, 0.0]}, {"index": 0, "embedding": [0.0, 1.0]}],
+        [{"index": 0, "embedding": [1.0, 0.0]}, {"index": 2, "embedding": [0.0, 1.0]}],
+        [{"index": 0, "embedding": [1.0, 0.0]}, {"index": 1, "embedding": [1.0]}],
+        [{"index": 0, "embedding": [1.0, 0.0]}, {"index": 1, "embedding": [0.0, 0.0]}],
+        [{"embedding": [1.0, 0.0]}, {"embedding": [0.0, 1.0]}],
+    ],
+)
+async def test_openai_embeddings_check_indices_and_each_vector(data: object) -> None:
+    settings = Settings(
+        model="writer",
+        embedding_url="http://localhost:8000/v1",
+        embedding_model="test",
+        dimensions=2,
+    )
+
+    def reply(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": data})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+        with pytest.raises(ValueError):
+            await Model(settings, client).embed_passages(["a", "b"])
+
+
 async def test_scene_prompt_limits_background_to_the_current_cast_and_allowed_facts() -> None:
     from .evaluate import STORIES
 

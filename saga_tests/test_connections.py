@@ -54,6 +54,34 @@ async def test_discover_and_check_real_request_shapes_with_separate_keys() -> No
     assert checked.model == "writer" and checked.api_key == writer.api_key
 
 
+async def test_discover_and_check_openai_compatible_embeddings() -> None:
+    from saga.desktop.connections import available, check_embeddings
+
+    writer = Services(model="writer", text_url="http://writer/v1")
+
+    def respond(req: httpx.Request) -> httpx.Response:
+        assert req.url.host == "embed" and req.headers["authorization"] == "Bearer memory"
+        if req.url.path == "/v1/models":
+            return httpx.Response(200, json={"data": [{"id": "Qwen3-Embedding-0.6B"}]})
+        assert req.url.path == "/v1/embeddings"
+        data = json.loads(req.content)
+        assert data["model"] == "Qwen3-Embedding-0.6B" and "truncate" not in data
+        assert req.extensions["timeout"]["read"] == 300
+        vectors = [{"index": i, "embedding": [1.0, 0.0, -1.0]} for i in range(len(data["input"]))]
+        return httpx.Response(200, json={"data": vectors})
+
+    key = SecretStr("memory")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        assert await available(client, "http://embed/v1", key, embeddings=True) == [
+            "Qwen3-Embedding-0.6B"
+        ]
+        checked = await check_embeddings(
+            client, writer, "http://embed/v1/", "Qwen3-Embedding-0.6B", key
+        )
+    assert checked.dimensions == 3 and checked.embedding_url == "http://embed/v1"
+    assert checked.openai_embeddings and checked.binding != writer.binding
+
+
 async def test_invalid_connection_and_failed_probe_do_not_save_a_profile() -> None:
     from saga.desktop.connections import available, check_writer
 

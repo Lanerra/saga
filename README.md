@@ -60,9 +60,10 @@ for each book. Run `bash install.sh --help` for all options.
    **Test and continue**. SAGA tests a short structured reply without
    sending story text.
 2. **Choose story memory.** Leave the defaults and select **Check and
-   save**. SAGA gives each book its own local graph. You can enable Ollama
-   embeddings for search by meaning before approving the plan. SAGA checks
-   the model and measures its vector size.
+   save**. SAGA gives each book its own local graph. You can enable
+   embeddings from Ollama or an OpenAI-compatible server for search by
+   meaning before approving the plan. SAGA checks the model and measures
+   its vector size.
 3. **New story** opens a short form. Try *A mapmaker wakes to find the ocean
    missing from every chart.* Start with two chapters and two scenes each.
    Choose **Create plan**, check the cast and settings, then use **Edit
@@ -173,8 +174,9 @@ embeddings still have time limits when the writing deadline is off.
 `SAGA_MAX_REQUEST_BYTES` limits the input, including the JSON schema.
 
 For semantic recall, enable all three settings before approval. Use the
-Ollama base address without an API path. Leave them unset for graph and
-name retrieval alone.
+Ollama base address without an API path, or the base address of an
+OpenAI-compatible server ending in `/v1`, which SAGA calls at
+`/embeddings`. Leave them unset for graph and name retrieval alone.
 
 ```dotenv
 SAGA_EMBEDDING_URL=http://127.0.0.1:11434

@@ -10,6 +10,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from ..story import Name, checksum
 
 
+def openai_compatible(url: str | None) -> bool:
+    """Ollama takes its base address. An OpenAI-compatible server takes one ending in /v1."""
+    if not url:
+        return False
+    return urlsplit(url).path.rstrip("/").endswith("/v1")
+
+
 class Services(BaseModel):
     """Explicit service values, independent of the launching directory and shell."""
 
@@ -58,6 +65,11 @@ class Services(BaseModel):
         if any(embedding) and not all(embedding):
             raise ValueError("Set embedding URL, model and dimensions together")
         return self
+
+    @property
+    def openai_embeddings(self) -> bool:
+        """An address ending in /v1 selects the OpenAI-compatible embeddings API."""
+        return openai_compatible(self.embedding_url)
 
     @property
     def embedding_timeout_seconds(self) -> float:
