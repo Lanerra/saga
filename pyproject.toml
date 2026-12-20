@@ -21,6 +21,12 @@ dependencies = [
 [project.scripts]
 saga = "saga.__main__:main"
 
+[project.gui-scripts]
+saga-desktop = "saga.desktop:main"
+
+[project.optional-dependencies]
+desktop = ["pyside6-essentials==6.12.1"]
+
 [build-system]
 requires = ["uv_build>=0.9,<0.14"]
 build-backend = "uv_build"
@@ -30,18 +36,12 @@ module-name = "saga"
 module-root = ""
 source-include = [
     ".python-version",
+    "assets/saga-desktop.png",
+    "install.sh",
     "saga.env.example",
     "saga_tests/**/*.py",
     "saga_tests/stories/*.json",
     "uv.lock",
-]
-
-[dependency-groups]
-dev = [
-    "mypy>=1.16",
-    "pytest>=8.3,<9",
-    "pytest-asyncio>=1,<2",
-    "ruff>=0.12",
 ]
 
 [tool.pytest.ini_options]
@@ -58,4 +58,21 @@ plugins = ["pydantic.mypy"]
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F", "B", "I", "UP"]
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+    "B",
+    "I",
+    "UP",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.16",
+    "pyside6-essentials==6.12.1",
+    "pytest>=8.3,<9",
+    "pytest-asyncio>=1,<2",
+    "ruff>=0.12",
+]

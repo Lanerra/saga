@@ -11,6 +11,16 @@ from saga.story import Book, Chapter, Entity, Outline, Project
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
+        "--live-installer",
+        action="store_true",
+        help="Download dependencies and install, update and uninstall in temporary storage",
+    )
+    parser.addoption(
+        "--managed-runtime",
+        type=Path,
+        help="Exercise private Neo4j stores under pytest temp with this installed runtime directory",
+    )
+    parser.addoption(
         "--disposable-neo4j",
         type=Path,
         help="Absolute path to a test saga.env for an EMPTY disposable loopback database",

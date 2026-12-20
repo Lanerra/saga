@@ -5,6 +5,7 @@ import json
 import os
 import re
 import stat
+import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -40,6 +41,16 @@ def _sync(directory: Path) -> None:
         os.fsync(descriptor)
     finally:
         os.close(descriptor)
+
+
+def replace_private(path: Path, data: bytes) -> None:
+    """Atomically save mutable preferences or an unapproved proposal."""
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete_on_close=False) as temporary:
+        temporary.write(data)
+        temporary.flush()
+        os.fsync(temporary.fileno())
+        os.replace(temporary.name, path)
+        _sync(path.parent)
 
 
 class ContentManager:

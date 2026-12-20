@@ -1,38 +1,150 @@
 # SAGA 2.0
 
-**Semantic And Graph-enhanced Authoring** is a local-first command-line tool
-for writing fiction. Start with a premise, edit the plan, and draft one scene
-at a time. Read the passages behind a review, revise a scene, or branch from
-an accepted chapter to try a different ending. Export the finished manuscript
-as Markdown.
+**Semantic And Graph-enhanced Authoring** helps you write fiction with a local
+model. Start with a premise, shape the plan and review one chapter at a time.
+Follow a character back to the paragraph where something changed, try a
+different ending, or export the finished story as Markdown.
 
-SAGA uses Neo4j to connect characters, scenes and events. SQLite saves your
-progress between commands. Optional Ollama embeddings help find related
-passages in accepted chapters.
+## Install the Linux desktop
 
-**Upgrading from SAGA 1.x?** Back up your original checkout, story files,
-settings and database before switching versions. SAGA 2.0 starts new books
-in a different format. Keep the old checkout and graph to work on 1.x
-stories. There is no automatic migration.
+Have a writing model running in **Ollama, LM Studio, llama.cpp** or another
+OpenAI-compatible server with JSON Schema support. SAGA uses the model you
+choose. It does not download model weights.
 
-## Getting started
+```bash
+curl -fsSL https://raw.githubusercontent.com/Lanerra/saga/main/install.sh | bash
+```
+
+The [installer](install.sh) prepares Python, the desktop, Java and private
+Neo4j Community storage for your user, then opens SAGA. No sudo, database
+passwords to choose or configuration files to edit. Open **SAGA** from
+your applications menu next time, or run `~/.local/bin/saga-desktop`.
+
+![SAGA showing an example manuscript, its review and a second ending in the library](assets/saga-desktop.png)
+
+<details>
+<summary>Requirements, inspect before running, or install from a checkout</summary>
+
+Use a Linux desktop with glibc 2.34+ on x86-64 or 2.39+ on ARM64. The
+installer needs Bash, curl, tar, coreutils, flock, dpkg-deb and the usual
+Qt desktop libraries. On a minimal Debian or Ubuntu desktop, check
+`libxcb-cursor0`, `libxkbcommon-x11-0`, `libgl1` and `libegl1` if startup
+reports missing libraries. Allow about 2 GB of free space for installation
+and more for your model and books. Store books on a local filesystem such
+as ext4 with hard links and unnamed temporary files.
+
+To review the script before executing it, download it first.
+
+```bash
+curl -fsSLo saga-install.sh https://raw.githubusercontent.com/Lanerra/saga/main/install.sh
+less saga-install.sh
+bash saga-install.sh
+```
+
+From a matching checkout, use `bash install.sh --source .`. Both paths
+download dependencies. The script checks the application source against
+its embedded SHA-256 checksum, verifies the uv, Java and Neo4j archives
+and installs locked Python packages. The script itself must come from a
+source you trust.
+
+Use `--no-launch` to skip opening the desktop. Use `--external-neo4j` to
+skip installing Java and Neo4j if you will supply a dedicated database
+for each book. Run `bash install.sh --help` for all options.
+
+</details>
+
+## Write your first story
+
+1. **Connect a writing model.** Choose a provider and check the server
+   address. Select **Find models** or enter a model name, then choose
+   **Test and continue**. SAGA tests a short structured reply without
+   sending story text.
+2. **Choose story memory.** Leave the defaults and select **Check and
+   save**. SAGA gives each book its own local graph. You can enable Ollama
+   embeddings for search by meaning before approving the plan. SAGA checks
+   the model and measures its vector size.
+3. **New story** opens a short form. Try *A mapmaker wakes to find the ocean
+   missing from every chart.* Start with two chapters and two scenes each.
+   Choose **Create plan**, check the cast and settings, then use **Edit
+   plan** to adjust what happens and where each scene ends.
+4. **Approve and draft** locks the plan and writes the first chapter.
+   Read **Manuscript** and follow the paragraph links in **Review**.
+   **Revise scene** lets you give direction, start fresh, or edit the
+   words yourself. Each option pauses for another review.
+5. **Accept chapter** saves the reviewed prose. Continue one chapter at a
+   time or choose **Write remaining** to accept chapters automatically as
+   they pass review. **Export** saves a Markdown copy when the book is complete.
+
+Reviews can miss events or cite the wrong passage. In author mode you can
+accept a disputed finding and keep it in the record. Strict review requires
+clear findings. Exact wording rules always apply. **Characters** and
+**Memory** link to accepted passages. **Branch** copies an accepted opening
+to a separate book so you can try a different ending.
+
+### Pause, update or uninstall
+
+- **Stop** interrupts work. Reopen the book from the library to continue
+  from a saved step. **Work offline** lets you read existing books without
+  configuring a writer. Use **Show files** to locate an open book.
+- **Settings** changes defaults. Approved books keep their model names,
+  addresses and database. With matching connections you can update keys,
+  temperatures, timeouts and output limits.
+- To update, close SAGA and rerun the latest installer. To remove the
+  app, run `bash saga-install.sh --uninstall` using the downloaded script.
+  Both operations preserve books, graphs and preferences.
+
+### Where your work goes
+
+Story text goes to the model services you select. Use local addresses to
+keep it on your own machine. SAGA runs a native desktop and stores workflow
+checkpoints in SQLite. Managed Neo4j uses an authenticated loopback connection
+while you work. An external database is your responsibility to back up.
+
+Close SAGA and back up **all three** locations together. Restore them at
+the original paths. Keep the settings backup private. Keys and passwords
+are stored in owner-only files in plaintext.
+
+| Default location | Contents |
+| --- | --- |
+| `~/.local/share/saga/books/` | Plans, accepted chapters, checkpoints, drafts and exports |
+| `~/.local/share/saga/graphs/` | Managed graph data |
+| `~/.config/saga/` | Preferences and per-book connection settings |
+
+SAGA respects absolute `XDG_DATA_HOME` and `XDG_CONFIG_HOME` paths. Application
+files live separately under the data directory in `saga/app/`.
+
+**Upgrading from SAGA 1.x?** Back up the original checkout, story files,
+settings and database. Keep that environment to work on 1.x stories. SAGA
+2.0 uses a different format and does not migrate 1.x data.
+
+## Command line
+
+The optional CLI uses the same authoring code. Run `saga --help` for
+commands or `saga desktop` to open the library. You can use `status` and
+`export` on desktop books offline. For CLI-managed writing, supply your
+own service settings and dedicated Neo4j database.
+
+<details>
+<summary>CLI setup, authoring, recovery and examples</summary>
 
 ### Set up the services
 
 Use Linux, Python 3.12, [uv](https://docs.astral.sh/uv/), an OpenAI-compatible
-chat endpoint with JSON schema output and a **dedicated, empty Neo4j database
-for each book**. The graph tests use Neo4j 2026.10.2. SAGA connects to services
-you run separately. Its project directory needs a local filesystem supporting
-unnamed temporary files and hard links, such as ext4.
+chat endpoint with JSON Schema output and a **dedicated, empty Neo4j database
+for each book**. The graph tests use Neo4j 2026.10.2.
 
-From the root of the cloned repository, run the following commands.
+From the root of the cloned repository, run these commands.
 
 ```bash
-uv sync --locked
+uv sync --locked --no-dev
 cp -n saga.env.example saga.env
 chmod 600 saga.env
-uv run saga --help
+source .venv/bin/activate
+saga --help
 ```
+
+The examples use `saga` in the activated environment. The desktop installer
+also supplies this command at `~/.local/bin/saga`.
 
 Edit your private copy of [saga.env.example](saga.env.example). Set the
 served model name, chat base URL, direct Bolt address, database and credentials.
@@ -62,8 +174,8 @@ can reduce variation. A model can still miss an action or cite the wrong line.
 Choose a path that does not exist yet. SAGA will create it. Use `-` for a premise from standard input.
 
 ```bash
-uv run saga bootstrap -p projects/tide --chapters 2 --scenes 2 --words 1600 "A mapmaker loses the ocean"
-uv run saga status -p projects/tide
+saga bootstrap -p projects/tide --chapters 2 --scenes 2 --words 1600 "A mapmaker loses the ocean"
+saga status -p projects/tide
 ```
 
 Open `projects/tide/book.json`. Check the premise, voice, character names and
@@ -98,8 +210,8 @@ every scene. Include quotation marks if they matter. Only the author sets
 these rules.
 
 ```bash
-uv run saga generate -p projects/tide --from-candidate --preview
-uv run saga status -p projects/tide --draft --explain
+saga generate -p projects/tide --from-candidate --preview
+saga status -p projects/tide --draft --explain
 ```
 
 `--from-candidate` approves once. Leave `book.json` intact afterward.
@@ -115,9 +227,9 @@ Choose one action for a held draft. The editing examples are alternatives.
 Use the actual scene number and wording from your draft.
 
 ```bash
-uv run saga revise -p projects/tide --scene 2 "Keep the conversation but let Elara notice the tide."
-uv run saga revise -p projects/tide --scene 2 --redraft "Stay with Elara at the rail. End on the empty chart."
-uv run saga revise -p projects/tide --scene 2 --replace "blue ink" "black ink"
+saga revise -p projects/tide --scene 2 "Keep the conversation but let Elara notice the tide."
+saga revise -p projects/tide --scene 2 --redraft "Stay with Elara at the rail. End on the empty chart."
+saga revise -p projects/tide --scene 2 --replace "blue ink" "black ink"
 ```
 
 A normal revision includes the text to edit. `--redraft` sends the
@@ -128,10 +240,10 @@ scenes, reviews the whole chapter and pauses. `--explain` shows a diff
 from the previous draft.
 
 ```bash
-uv run saga status -p projects/tide --draft --explain
-uv run saga accept -p projects/tide
-uv run saga generate -p projects/tide
-uv run saga export -p projects/tide
+saga status -p projects/tide --draft --explain
+saga accept -p projects/tide
+saga generate -p projects/tide
+saga export -p projects/tide
 ```
 
 `accept` publishes the exact held text. For new books in author mode,
@@ -150,7 +262,7 @@ It proposes and approves the plan, then runs through export unless it hits
 an error or needs a decision.
 
 ```bash
-uv run saga quick -p projects/station --chapters 1 --scenes 1 --words 460 "I keep the lost-and-found desk at the railway station. Tonight someone claims the one thing I thought no one would want back. Write a realistic short story in first person, past tense, with a quiet ending."
+saga quick -p projects/station --chapters 1 --scenes 1 --words 460 "I keep the lost-and-found desk at the railway station. Tonight someone claims the one thing I thought no one would want back. Write a realistic short story in first person, past tense, with a quiet ending."
 ```
 
 Without `--preview`, automatic generation continues through the last chapter.
@@ -167,25 +279,25 @@ text stays unchanged or the number of repairs does not decrease.
 
 * If a draft is held, read `status -p PATH --draft --explain`. Use `revise`
   or `accept`. Repeating `generate` will keep waiting for your decision.
-* After an interruption, run `uv run saga generate -p PATH`. An interrupted
+* After an interruption, run `saga generate -p PATH`. An interrupted
   manual revision resumes with its saved direction. If indexing failed
   during `accept` before publication began, repeat `accept`. Use `status`
   to distinguish a held chapter from a prepared publication.
 * For request errors, check model availability, context length, the output
   token limit and the request size limit in `saga.env`. Malformed responses
   fail explicitly. Resume after correcting the cause.
-* Finish a resumed book with `uv run saga export -p PATH`. Edit a separate
+* Finish a resumed book with `saga export -p PATH`. Edit a separate
   copy of `exports/novel_full.md`. SAGA refuses to overwrite changed files
   or substitute drafts for missing chapters.
 
 ### Look up a passage or try a different ending
 
 ```bash
-uv run saga status -p projects/tide --chapter 2 --explain
-uv run saga status -p projects/tide --character "Elara"
-uv run saga recall -p projects/tide "harbor"
-uv run saga recall -p projects/tide "What was missing from the chart?"
-uv run saga branch -p projects/tide --after 1 --to projects/ebb
+saga status -p projects/tide --chapter 2 --explain
+saga status -p projects/tide --character "Elara"
+saga recall -p projects/tide "harbor"
+saga recall -p projects/tide "What was missing from the chart?"
+saga branch -p projects/tide --after 1 --to projects/ebb
 ```
 
 Replace Elara with an exact character name from your plan. Status and export work offline.
@@ -209,7 +321,7 @@ word target or future chapters in the new `book.json`. Leave at least one
 chapter to write. New scene-based continuations use the copied opening
 and the branch plan without the original premise's ending. Configure a
 **different empty database**, then use
-`uv run saga generate -p projects/ebb --from-candidate --preview`.
+`saga generate -p projects/ebb --from-candidate --preview`.
 The copied chapters keep their text and are indexed independently.
 They do not consume `--limit`.
 
@@ -223,9 +335,12 @@ outcomes to be repaired, even for explicit acceptance. Continue with
 paragraph citations or scene vectors. Do not edit approved plans to
 convert them.
 
+</details>
+
 ## Development
 
-In [saga/](saga/), start with `cli.py` and `workflow.py`. Recovery
+In [saga/](saga/), start with `service.py` and `workflow.py`. The
+entry points in `desktop/` and `cli.py` share these operations. Recovery
 lives in `draft.py`, source selection in `memory.py` and the offline
 views in `inspection.py`. The writing instructions are in `prompts/`.
 See `story.py` for typed records, `author.py` for request construction,
@@ -235,8 +350,18 @@ for persistence.
 From the repository root, run `uv run pytest`, `uv run mypy .`, `uv run ruff check .`
 and `uv run ruff format --check .`. The live graph test requires an
 explicitly disposable empty loopback database. It leaves synthetic data
-there. Use `uv run pytest --disposable-neo4j=/absolute/path/to/test/saga.env`
-only with a fresh test database.
+there. Use `uv run pytest saga_tests --disposable-neo4j=/absolute/path/to/test/saga.env`
+only with a fresh test database. To exercise the managed runtime, use
+`uv run pytest saga_tests --managed-runtime="$HOME/.local/share/saga/app/current/runtime"`.
+It creates its own temporary stores.
+Run `uv run pytest saga_tests/test_installer.py --live-installer` to download
+dependencies and test installation, replacement and removal under a temporary home.
+
+For desktop development use `uv run --extra desktop saga desktop`.
+After changing shipped sources, README or packaging, review the new
+digest from `bash install.sh --check-source .`, update `source_sum` in
+the installer, then run the check again. Test the release locally with
+`bash install.sh --source . --no-launch` before publishing.
 
 To test real writing, choose `rounds` for a five-chapter rescue, `bell`
 for a private clue, or `atlas` for nine scenes. Use a new path and empty

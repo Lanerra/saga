@@ -4,20 +4,17 @@ import json
 from typing import Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from ..story import Name, checksum
 
 
-class Settings(BaseSettings):
-    model_config = SettingsConfigDict(
-        env_prefix="SAGA_",
-        env_file="saga.env",
-        frozen=True,
-        hide_input_in_errors=True,
-        allow_inf_nan=False,
-        extra="forbid",
+class Services(BaseModel):
+    """Explicit service values, independent of the launching directory and shell."""
+
+    model_config = ConfigDict(
+        frozen=True, hide_input_in_errors=True, allow_inf_nan=False, extra="forbid"
     )
 
     model: Name
@@ -75,3 +72,14 @@ class Settings(BaseSettings):
             self.dimensions,
         ]
         return checksum(json.dumps(endpoints).encode())
+
+
+class Settings(BaseSettings, Services):
+    model_config = SettingsConfigDict(
+        env_prefix="SAGA_",
+        env_file="saga.env",
+        frozen=True,
+        hide_input_in_errors=True,
+        allow_inf_nan=False,
+        extra="forbid",
+    )

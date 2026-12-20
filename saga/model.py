@@ -8,7 +8,7 @@ from typing import Any, Literal
 import httpx
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
-from .config.settings import Settings
+from .config.settings import Services
 from .content import decode
 from .story import Account, Reading, Record, check_embedding
 
@@ -50,7 +50,7 @@ class PassageEmbeddings(Envelope):
 
 
 class Model:
-    def __init__(self, settings: Settings, client: httpx.AsyncClient) -> None:
+    def __init__(self, settings: Services, client: httpx.AsyncClient) -> None:
         self.settings = settings
         self.client = client
 

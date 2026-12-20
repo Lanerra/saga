@@ -290,3 +290,17 @@ async def test_export_refuses_author_edits_and_draft_substitution(files: Content
     with pytest.raises(ValueError, match="checksum"), open_library(files) as library:
         library.export()
     assert output.read_bytes() == b"Author line edits"
+
+
+async def test_preview_retries_a_staged_publication_without_writing_the_next_chapter(
+    files: ContentManager,
+) -> None:
+    graph = StoryGraph()
+    graph.fail = "after"
+    with pytest.raises(ConnectionError, match="after"):
+        await Responses(PLAN, FIRST, SECOND, REVIEW).write(files, graph)
+    graph.fail = ""
+    await Responses().write(files, graph, command="preview")
+    with open_library(files) as library:
+        assert library.accepted == graph.chapters and len(graph.chapters) == 1
+        assert not library.pending and not library.preview

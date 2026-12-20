@@ -27,6 +27,7 @@ For an automatic first run, use quick instead of bootstrap.
 Resume any interrupted generation with generate -p PATH.""",
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("desktop", help="open the desktop library and guided setup")
     for name, help_text in (
         ("bootstrap", "propose an editable book.json from a premise"),
         ("quick", "plan, approve, write and export a new book"),
@@ -126,6 +127,12 @@ Resume any interrupted generation with generate -p PATH.""",
 
 def main() -> None:
     options = arguments()
+    if options.command == "desktop":
+        from .desktop import main as open_desktop
+
+        open_desktop()
+        return
+
     from .cli import execute
 
     execute(options)

@@ -1,1 +1,9 @@
 *.py text eol=lf
+*.sh text eol=lf
+*.toml text eol=lf
+*.md text eol=lf
+*.lock text eol=lf
+*.svg text eol=lf
+*.j2 text eol=lf
+.python-version text eol=lf
+LICENSE text eol=lf

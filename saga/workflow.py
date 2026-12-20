@@ -278,8 +278,6 @@ class Writer:
             raise ValueError("Choose an existing scene and supply revision instructions")
         if command != "generate":
             limit = 1
-            if library.pending:
-                raise ValueError("Publication already started. Resume with generate.")
         pending = library.pending
         await self.graph.open(
             [chapter.digest for chapter in library.accepted], pending.digest if pending else None
@@ -288,6 +286,8 @@ class Writer:
         stop = min(
             max(start, len(library.opening) + 1) + limit, len(self.book.outline.chapters) + 1
         )
+        if pending and command == "preview":
+            stop = start + 1
         if start == stop:
             return
         async with AsyncSqliteSaver.from_conn_string(str(database_path(self.files))) as saver:
