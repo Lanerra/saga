@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# SAGA 2.0.0 · per-user Linux installation
+# SAGA 2.0.1 · per-user Linux installation
 set -euo pipefail
 umask 077
 
-source_sum=2cc32428645ddbc3c45ab52f949237e6dea7261a07898d839d8a131887ccfea4
+source_sum=617c3d7d3dfd6e81ef1efe7878249ba984e0202992a4641e3661fb34e4938659
 
 usage() {
     cat <<'HELP'
@@ -234,7 +234,7 @@ main() {
     trap - EXIT
     if [[ -n $old ]]; then rm -rf -- "$old"; fi
     exec 8<&-
-    echo "SAGA 2.0.0 is ready. Open SAGA from the applications menu or run $bin/saga-desktop"
+    echo "SAGA 2.0.1 is ready. Open SAGA from the applications menu or run $bin/saga-desktop"
     if ((launch)) && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]]; then
         cd "$HOME"
         exec "$bin/saga-desktop" </dev/null

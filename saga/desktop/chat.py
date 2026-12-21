@@ -88,11 +88,16 @@ class Chat(Floating):
 
     def receive(self, reply: Response) -> None:
         self.conversation.append(reply.exchange)
+        start = self.transcript.document().blockCount() - 1
         self.transcript.appendPlainText(
             f"You\n{reply.exchange.question}\n\nWriter\n{reply.exchange.answer}\n"
         )
         for hit in reply.sources:
             self.transcript.appendPlainText(f"{citation(hit)}\n{hit.text}\n")
+        cursor = self.transcript.textCursor()
+        cursor.setPosition(self.transcript.document().findBlockByNumber(start).position())
+        self.transcript.setTextCursor(cursor)
+        self.transcript.ensureCursorVisible()
         if self.files and not reply.sources:
             self.status.setText("No matching passages. Try an exact phrase or character name.")
         self.question.clear()

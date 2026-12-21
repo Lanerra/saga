@@ -28,6 +28,15 @@ Resume any interrupted generation with generate -p PATH.""",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("desktop", help="open the desktop library and guided setup")
+    vision = commands.add_parser(
+        "vision", help="check vision support, or explicitly describe a local image"
+    )
+    vision.add_argument("image", type=Path, nargs="?", help="PNG or JPEG to send to the writer")
+    vision.add_argument(
+        "--confirm-vision",
+        action="store_true",
+        help="allow an image when your model supports vision but does not advertise it",
+    )
     chat = commands.add_parser(
         "chat", help="brainstorm, refine a proposal or ask about accepted chapters"
     )

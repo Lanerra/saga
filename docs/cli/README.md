@@ -23,6 +23,7 @@ Expect `Unapproved candidate with 2 chapters`. Try changing `outline.title` in `
 | Generate an editable proposal | [bootstrap](planning.md#create-a-proposal) |
 | Suggest names, rename and undo | [inspire, rename, undo and redo](planning.md#names-and-edit-history) |
 | Talk through ideas or ask about accepted chapters | [chat](planning.md#interactive-planning) and [book questions](library.md#ask-the-writer) |
+| Describe an image | [vision](planning.md#describe-a-reference) |
 | Refine a proposal before approval | [book.json fields](planning.md#book-fields) |
 | Approve the plan or draft one chapter | [generate](writing.md#approve-once) |
 | Inspect paragraphs, evidence or changes | [status](writing.md#inspect-a-draft) |

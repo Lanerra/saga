@@ -48,6 +48,17 @@ The first command previews linked names and text, including wording rules. Revie
 
 SAGA retains up to 20 previous saves in `plan-history.json` alongside the proposal. Keep this file private. Undo and redo operate on SAGA saves. Saving a new edit clears redo, and editing `book.json` externally can invalidate history. Approval locks the plan.
 
+## Describe a reference
+
+```bash
+saga vision
+saga vision workshop.png
+```
+
+The first command checks the configured writer’s `/props` endpoint for vision support. The second sends a resized JPEG copy of a local still PNG or JPEG to the writer and prints a description. Only use a server you trust. Source limits are 32 MiB and 32 megapixels. The [request limit](setup.md) includes the encoded image.
+
+If detection returns `unknown` and you know the model supports images, run `saga vision --confirm-vision workshop.png`. An explicit negative blocks uploads. Review the printed text and copy relevant details into the premise, `outline.setting` or an entity description. The command leaves book files untouched.
+
 ## Book fields
 
 Edit the unapproved `book.json` in a text editor. The remaining examples use [dry-atlas](../examples/the-dry-atlas.json). Substitute `harbor` if you generated your own. Dots below show nesting, so `outline.style` means the `style` field inside `outline`.

@@ -8,6 +8,10 @@ Choose the [desktop guide](desktop/README.md) if you use SAGA’s windows and bu
 | --- | --- | --- |
 | Connect a writer or give it more time | [Settings](desktop/setup.md) | [Service settings](cli/setup.md) |
 | Try the sample or start from a premise | [First story](desktop/first-story.md) | [Create a plan](cli/planning.md) |
+| Discuss ideas and review edits | [Brainstorm](desktop/planning.md#brainstorm-with-your-writer) | [Interactive planning](cli/planning.md#interactive-planning) |
+| Try names or undo a rename | [Inspiration](desktop/planning.md#find-or-change-a-name) | [Names and history](cli/planning.md#names-and-edit-history) |
+| Describe an image | [Image references](desktop/planning.md#image-references) | [Vision](cli/planning.md#describe-a-reference) |
+| Ask about accepted prose | [Ask](desktop/memory.md#ask-about-the-book) | [Book questions](cli/library.md#ask-the-writer) |
 | Adjust length, style or setting | [Story](desktop/planning.md#story) | [Book fields](cli/planning.md#book-fields) |
 | Choose narrators and locations | [Characters and places](desktop/planning.md#characters-and-places) | [Catalog and viewpoints](cli/planning.md#catalog-and-viewpoints) |
 | Move a reveal or require a phrase | [Chapters and scenes](desktop/planning.md#chapters-and-scenes) | [Scene fields and wording rules](cli/planning.md#scenes-and-wording) |

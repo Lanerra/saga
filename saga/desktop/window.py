@@ -284,7 +284,8 @@ class Window(QMainWindow):
                 return
             settings = self.shelf.defaults()
         assert settings
-        dialog = self.idea or NewStory(self, settings=settings)
+        dialog = self.idea or NewStory(self)
+        dialog.use_writer(settings)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             dialog.deleteLater()
             self.idea = None

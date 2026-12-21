@@ -134,6 +134,20 @@ async def chat(options: argparse.Namespace, model: Model) -> None:
 
 
 async def run(options: argparse.Namespace) -> None:
+    if options.command == "vision":
+        from .vision import describe, detect
+
+        async with httpx.AsyncClient(trust_env=False, timeout=None) as client:
+            model = Model(Settings(), client)
+            if options.image:
+                progress(await describe(model, options.image, confirmed=options.confirm_vision))
+            else:
+                supported = await detect(model)
+                progress(
+                    "Vision — "
+                    + {True: "supported", False: "unavailable", None: "unknown"}[supported]
+                )
+        return
     if options.command == "chat":
         async with httpx.AsyncClient(trust_env=False, timeout=None) as client:
             await chat(options, Model(Settings(), client))

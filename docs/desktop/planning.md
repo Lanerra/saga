@@ -16,6 +16,18 @@ In **New story** or **Edit plan**, choose **Brainstorm**. Move the floating wind
 
 The assistant can propose premise and style text, titles, setting, descriptions and scene details across chapters. Add entries and chapters, rename entities and set exact wording yourself. Finish required fields before applying plan edits. For an approved book use [Ask](memory.md#ask-about-the-book).
 
+## Image references
+
+Use **Image…** in **New story** for the premise, beside **Setting** on the **Story** tab for an environment, or below **Characters and places** for the selected entry’s description.
+
+1. Check the writer address and vision status. Opening this dialog checks the server without sending an image. If support is unknown, confirm only if you know the selected model accepts images.
+2. **Choose image…** opens a local file. Choose a still PNG or JPEG up to 32 MiB and 32 megapixels. **Analyze** sends a resized copy to that writer. A remote writer receives the image.
+3. Check the details and edit the text. **Insert description** appends it to your field. **Undo** removes the insertion. SAGA keeps the text in the plan and leaves the image on your computer.
+
+![Example reference description ready for editing](images/reference.png)
+
+If the writer reports that it cannot see images, [choose a vision-capable writer](setup.md) or type your description directly. You can use a text-only writer for later drafting.
+
 ## Story
 
 Use **Title** for the name shown in the library and export. **Premise** is the book’s central problem. **Voice and style** guides every scene. **Setting** describes where and when the book opens. Changing the premise does not regenerate the scenes. Update the affected briefs too.

@@ -21,6 +21,8 @@ With a [connected writer](setup.md), choose **New story** at the top left. In **
 
 > Maren, a mapmaker, wakes to find the ocean missing from every chart. The harbor is dry. Ivo wants her to redraw the coast from memory before the noon bell. What can she honestly put on a chart that other people will trust?
 
+If you need a starting point, try [Brainstorm](planning.md#brainstorm-with-your-writer), [Inspiration](planning.md#find-or-change-a-name) or an [image reference](planning.md#image-references). **Undo** and **Redo** here cover premise and voice edits.
+
 For **Voice and style**, try *Quiet fantasy in first person, past tense. Maren narrates. Show fear through the small movements of her hands.*
 
 ![New story fields for voice, chapters, scenes, total words, revisions and strict review](images/new-story.png)

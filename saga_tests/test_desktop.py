@@ -492,3 +492,19 @@ def test_floating_chat_needs_review_and_preserves_newer_user_edits(application: 
     assert editor.premise.toPlainText() == ""
     editor.reject()
     assert not chat.isVisible()
+
+
+def test_retry_changes_writer_without_sharing_the_old_conversation(application: object) -> None:
+    from saga.config.settings import Services
+    from saga.desktop.editors import NewStory
+
+    first = Services(model="first")
+    second = Services(model="second")
+    editor = NewStory(settings=first)
+    editor.premise.setPlainText("Here is my idea.")
+    editor.brainstorm(first, editor.edits)
+    assert editor.chat and editor.chat.settings == first
+    editor.reject()
+    editor.use_writer(second)
+    assert editor.chat is None and editor.settings == second
+    assert editor.value().premise == "Here is my idea."

@@ -22,6 +22,7 @@ saga.env.*
 /output/
 saga.sqlite*
 book.json
+plan-history.json
 branch.json
 **/chapters/*.md
 **/exports/novel_full.md

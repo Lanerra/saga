@@ -80,6 +80,13 @@ example, including [screenshots of the plan editor](docs/desktop/planning.md).
    time or choose **Write remaining** to accept chapters automatically as
    they pass review. **Export** saves a Markdown copy when the book is complete.
 
+Try [Brainstorm](docs/desktop/planning.md#brainstorm-with-your-writer) for help
+with a premise or scene. Review proposed edits before applying them.
+[Inspiration](docs/desktop/planning.md#find-or-change-a-name) suggests names
+offline. A vision-capable writer can [describe a reference image](docs/desktop/planning.md#image-references)
+on request. After accepting a chapter, [Ask](docs/desktop/memory.md#ask-about-the-book)
+shows passages behind the writer’s answer.
+
 Reviews can miss events or cite the wrong passage. In author mode you can
 accept a disputed finding and keep it in the record. Strict review requires
 clear findings. Exact wording rules always apply. **Characters** and

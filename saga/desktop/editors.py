@@ -22,10 +22,11 @@ from PySide6.QtWidgets import (
 
 from ..config.settings import Services
 from ..draft import Replacement, Revision
-from ..editing import Form, rename
+from ..editing import Form, Path, rename
 from ..service import BookRequest
 from ..story import Book, Proposal, Record, SceneChapter
 from .chat import Chat
+from .reference import Reference
 from .tools import Edits, Inspiration, review
 from .widgets import area, button, choice, form, label, number, panel, problem, row, scroll
 
@@ -50,6 +51,24 @@ class Editor(QDialog):
             self.chat = Chat(self, settings, edits, opening=opening)
             self.chat.activity.changed.connect(self.confirm.setDisabled)
         self.chat.reveal()
+
+    def reference(
+        self, settings: Services | None, edits: Edits, path: Path, destination: str
+    ) -> None:
+        if not settings or (self.chat and self.chat.activity.busy):
+            self.error.setText("Finish the current request or choose a writer in Settings.")
+            self.error.show()
+            return
+        dialog = Reference(self, settings, destination)
+        if dialog.exec():
+            data = deepcopy(edits.read())
+            target: Any = data
+            for key in path[:-1]:
+                target = target[key]
+            text = dialog.notes.toPlainText().strip()
+            target[path[-1]] = (target[path[-1]].rstrip() + " " + text).strip()
+            edits.replace(data)
+        dialog.deleteLater()
 
     def reject(self) -> None:
         if self.chat and self.chat.activity.busy:
@@ -85,6 +104,7 @@ class Editor(QDialog):
 class NewStory(Editor):
     def __init__(self, parent: QWidget | None = None, *, settings: Services | None = None) -> None:
         super().__init__("New story", parent)
+        self.settings = settings
         self.resize(600, 560)
         self.body.addWidget(label("What happens in your story?"))
         self.premise = area(145, "A mapmaker wakes to find the ocean missing from every chart…")
@@ -106,7 +126,7 @@ class NewStory(Editor):
         fields.addRow(self.strict)
         self.body.addLayout(fields)
         self.body.addStretch()
-        self.inspiration = Inspiration(self, self.premise.insertPlainText)
+        self.inspiration = Inspiration(self, self.insert_name)
         self.edits = Edits(self.form_data, self.load)
         self.premise.textChanged.connect(lambda: self.edits.changed(self.premise))
         self.voice.textChanged.connect(lambda: self.edits.changed(self.voice))
@@ -115,12 +135,28 @@ class NewStory(Editor):
                 self.edits.undo,
                 self.edits.redo,
                 None,
+                button(
+                    "Image…",
+                    lambda: self.reference(self.settings, self.edits, ("premise",), "the premise"),
+                ),
                 button("Inspiration", self.inspiration.reveal),
-                button("Brainstorm", lambda: self.brainstorm(settings, self.edits)),
+                button("Brainstorm", lambda: self.brainstorm(self.settings, self.edits)),
             )
         )
         self.footer("Create plan")
         self.premise.setFocus()
+
+    def use_writer(self, settings: Services) -> None:
+        if self.settings != settings:
+            if self.chat:
+                self.chat.deleteLater()
+                self.chat = None
+            self.settings = settings
+
+    def insert_name(self, name: str) -> None:
+        self.edits.finish()
+        self.premise.insertPlainText(name)
+        self.edits.finish()
 
     def form_data(self) -> Form:
         return {"premise": self.premise.toPlainText(), "style": self.voice.text()}
@@ -280,7 +316,14 @@ class PlanEditor(Editor):
         fields.addRow("Total words", self.words)
         fields.addRow("Premise", self.premise)
         fields.addRow("Voice and style", self.voice)
-        fields.addRow("Setting", self.setting)
+        if opening:
+            fields.addRow("Setting", self.setting)
+        else:
+            image = button(
+                "Image…",
+                lambda: self.reference(settings, self.edits, ("outline", "setting"), "the setting"),
+            )
+            fields.addRow("Setting", row(self.setting, image))
         layout.addLayout(fields)
         layout.addStretch()
         self.tabs.addTab(scroll(general), "Story")
@@ -307,6 +350,7 @@ class PlanEditor(Editor):
                 button("Add entry", self.new_entry),
                 button("Rename", self.ask_name),
                 button("Remove selected", self.remove_entry),
+                button("Image…", lambda: self.catalog_image(settings)),
                 None,
             )
         )
@@ -370,6 +414,19 @@ class PlanEditor(Editor):
                 combo.currentTextChanged.connect(self.watcher(combo))
         self.tabs.currentChanged.connect(self.refresh_choices)
 
+    def catalog_image(self, settings: Services | None) -> None:
+        position = self.cast.currentRow()
+        if position < 0:
+            self.error.setText("Select a character, place or object first.")
+            self.error.show()
+            return
+        self.reference(
+            settings,
+            self.edits,
+            ("outline", "entities", position, "description"),
+            "the selected description",
+        )
+
     def watcher(self, widget: QWidget) -> Callable[[], None]:
         def watch() -> None:
             if self.index >= 0:
@@ -417,6 +474,7 @@ class PlanEditor(Editor):
         self.inspiration.reveal()
 
     def insert_name(self, name: str) -> None:
+        self.edits.finish()
         tab = self.tabs.currentIndex()
         if tab == 0:
             self.title.setText(name)
@@ -429,6 +487,7 @@ class PlanEditor(Editor):
         else:
             self.error.setText("The copied opening is read-only.")
             self.error.show()
+        self.edits.finish()
 
     def double_click(self, i: int, column: int) -> None:
         if column == 0:
