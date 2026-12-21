@@ -1,4 +1,4 @@
-"""OpenAI-compatible chat and optional Ollama embeddings."""
+"""OpenAI-compatible chat and optional Ollama or OpenAI-compatible embeddings."""
 
 import asyncio
 import json
@@ -47,6 +47,37 @@ class Embedding(Envelope):
 
 class PassageEmbeddings(Envelope):
     embeddings: list[list[float]]
+
+
+class IndexedEmbedding(Envelope):
+    index: int = Field(ge=0)
+    embedding: list[float] = Field(min_length=1)
+
+
+class OpenAIEmbeddings(Envelope):
+    data: list[IndexedEmbedding]
+
+
+def embedding_request(
+    url: str, model: str, texts: list[str], *, openai: bool
+) -> tuple[str, dict[str, object]]:
+    """The batch endpoint and body for Ollama or an OpenAI-compatible server."""
+    if openai:
+        return url + "/embeddings", {"model": model, "input": texts}
+    return url + "/api/embed", {"model": model, "input": texts, "truncate": False}
+
+
+def embedding_vectors(data: bytes, count: int, *, openai: bool) -> list[list[float]]:
+    """Return one vector per input, in input order, or fail."""
+    if openai:
+        items = decode(OpenAIEmbeddings, data).data
+        if sorted(item.index for item in items) != list(range(count)):
+            raise ValueError("Embedding service must return one vector per paragraph")
+        return [item.embedding for item in sorted(items, key=lambda item: item.index)]
+    vectors = decode(PassageEmbeddings, data).embeddings
+    if len(vectors) != count:
+        raise ValueError("Embedding service must return one vector per paragraph")
+    return vectors
 
 
 class Model:
@@ -133,34 +164,43 @@ class Model:
             raise ValueError("Expected scene prose without headings or code fences")
         return text
 
-    async def embed(self, text: str) -> list[float]:
-        if self.settings.embedding_url is None:
-            return []
+    async def _embed_batch(self, url: str, texts: list[str]) -> list[list[float]]:
+        openai = self.settings.openai_embeddings
+        endpoint, payload = embedding_request(
+            url, self.settings.embedding_model or "", texts, openai=openai
+        )
         data = await self._request(
-            self.settings.embedding_url + "/api/embeddings",
+            endpoint,
             self.settings.embedding_key,
-            {"model": self.settings.embedding_model, "prompt": text},
+            payload,
             timeout=self.settings.embedding_timeout_seconds,
         )
-        vector = decode(Embedding, data).embedding
+        return embedding_vectors(data, len(texts), openai=openai)
+
+    async def embed(self, text: str) -> list[float]:
+        url = self.settings.embedding_url
+        if url is None:
+            return []
+        if self.settings.openai_embeddings:
+            [vector] = await self._embed_batch(url, [text])
+        else:
+            data = await self._request(
+                url + "/api/embeddings",
+                self.settings.embedding_key,
+                {"model": self.settings.embedding_model, "prompt": text},
+                timeout=self.settings.embedding_timeout_seconds,
+            )
+            vector = decode(Embedding, data).embedding
         check_embedding(vector, self.settings.dimensions)
         return vector
 
     async def embed_passages(self, texts: list[str]) -> list[list[float]]:
-        if self.settings.embedding_url is None:
+        url = self.settings.embedding_url
+        if url is None:
             raise ValueError("Paragraph search requires the approved embedding service")
         vectors = []
         for start in range(0, len(texts), 32):
-            batch = texts[start : start + 32]
-            data = await self._request(
-                self.settings.embedding_url + "/api/embed",
-                self.settings.embedding_key,
-                {"model": self.settings.embedding_model, "input": batch, "truncate": False},
-                timeout=self.settings.embedding_timeout_seconds,
-            )
-            results = decode(PassageEmbeddings, data).embeddings
-            if len(results) != len(batch):
-                raise ValueError("Embedding service must return one vector per paragraph")
+            results = await self._embed_batch(url, texts[start : start + 32])
             for vector in results:
                 check_embedding(vector, self.settings.dimensions)
             vectors.extend(results)

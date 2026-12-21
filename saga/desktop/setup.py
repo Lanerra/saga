@@ -62,7 +62,7 @@ class Endpoint(QWidget):
         layout = form()
         self.setLayout(layout)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addRow("Ollama address" if embeddings else "Server address", self.url)
+        layout.addRow("Embedding address" if embeddings else "Server address", self.url)
         layout.addRow("API key", self.key)
         models = row(self.models, button("Find models", self.fetch))
         models.setStretch(0, 1)
@@ -218,11 +218,12 @@ class Setup(QDialog):
         fields.addWidget(label("Semantic search", "subheading"))
         fields.addWidget(
             label(
-                "Find earlier passages by meaning. Without embeddings you can still look up names and exact phrases.",
+                "Find earlier passages by meaning. Without embeddings you can still look up names and exact phrases. "
+                "Enter an Ollama address, or an OpenAI-compatible address ending in /v1.",
                 "muted",
             )
         )
-        self.semantic = QCheckBox("Enable Ollama embeddings")
+        self.semantic = QCheckBox("Enable embeddings")
         fields.addWidget(self.semantic)
         self.embedding = Endpoint(
             self,

@@ -65,9 +65,10 @@ example, including [screenshots of the plan editor](docs/desktop/planning.md).
    **Test and continue**. SAGA tests a short structured reply without
    sending story text.
 2. **Choose story memory.** Leave the defaults and select **Check and
-   save**. SAGA gives each book its own local graph. You can enable Ollama
-   embeddings for search by meaning before approving the plan. SAGA checks
-   the model and measures its vector size.
+   save**. SAGA gives each book its own local graph. You can enable
+   embeddings from Ollama or an OpenAI-compatible server for search by
+   meaning before approving the plan. SAGA checks the model and measures
+   its vector size.
 3. **New story** opens a short form. Try *A mapmaker wakes to find the ocean
    missing from every chart.* Start with two chapters and two scenes each.
    Choose **Create plan**, check the cast and settings, then use **Edit
