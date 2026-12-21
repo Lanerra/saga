@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from ..content import ContentManager, decode, replace_private
 from ..draft import Action, Replacement, Revision
+from ..history import history
 from ..memory import Passage
 from ..model import Model
 from ..service import propose, save_plan, search
@@ -312,8 +313,11 @@ class Window(QMainWindow):
             save_plan(story.files, story.plan, book)
 
         try:
-            dialog = PlanEditor(story.plan, self, opening=story.opening, save=save)
-        except ValueError as error:
+            past = history(story.files, story.plan).past
+            dialog = PlanEditor(
+                story.plan, self, opening=story.opening, save=save, previous=past[::-1]
+            )
+        except (ValueError, OSError) as error:
             self.status.setText(problem(error))
             return
         if dialog.exec() == QDialog.DialogCode.Accepted:

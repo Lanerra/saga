@@ -22,10 +22,20 @@ Double-click a **Name** or **Description** cell to edit it. Use the **Kind** men
 
 [See the full Characters and places tab](../../assets/saga-characterplaces.png)
 
-* Give each entry a distinct name. Use the same spelling and capitalization in the scene fields. If you rename a place, check every scene that used the old name.
+* Give each entry a distinct name. Use the same spelling and capitalization in the scene fields. Use **Rename** to update references across chapters.
 * Choose **character**, **place** or **object**. Include at least one character and one place. Check **Narrates** only for characters who can carry a scene. Ivo can speak without becoming a narrator.
 * Describe what each person knows at the opening. Write *Ivo needs a chart for the noon fleet*. If his secret is a later reveal, put the reveal in that later action.
 * Name an important object directly in the scene brief. SAGA uses names in the brief to select relevant descriptions and [earlier passages](memory.md#help-the-writer-carry-a-detail-forward).
+
+## Find or change a name
+
+In **New story**, open **Inspiration** to insert a name at the cursor in the premise. In **Edit plan**, select a catalog row first, or use **Add entry** for someone new. Choose **Person**, **Place** or **Thing** in the floating panel. **Generate** gives one fresh suggestion, entirely offline. **Insert** targets the selected entry on **Characters and places**, the book title on **Story**, or the current chapter title on **Chapters and scenes**. Check the active tab before inserting.
+
+![Floating name generator](images/inspiration.png)
+
+Double-click a name or select **Rename** to type your own. For existing names, review the changes before choosing **Apply selected**. Scene locations and narrator references follow automatically. Uncheck any text changes you want to skip, especially wording rules. Matching respects capital letters and whole names. Renaming *harbor* leaves *harbor chart* intact when both appear in the catalog. Check nicknames and other spellings yourself.
+
+**Undo** and **Redo** work across tabs. A rename takes one undo. **History** loads an earlier saved proposal into the editor for inspection. **Cancel** leaves the saved book alone. **Save plan** keeps up to 20 prior versions in the private book folder. Editing the file outside SAGA may invalidate that history. Copied openings keep their original catalog.
 
 ## Chapters and scenes
 

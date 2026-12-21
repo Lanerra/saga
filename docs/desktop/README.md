@@ -10,6 +10,7 @@ Start with [Settings](setup.md), then [write your first story](first-story.md). 
 | --- | --- |
 | **New story** | [Set the premise, voice, length and review mode](first-story.md#create-your-own-plan). |
 | **Edit plan** | [Refine the cast, narrator, scenes and wording](planning.md). **Save plan** keeps these editable. |
+| **Inspiration** or **Rename** | [Try a name, update references and undo edits](planning.md#find-or-change-a-name). |
 | **Revise scene** | [Rewrite or edit the current draft](review.md#choose-a-revision). Choose **Draft** in the chapter selector first. |
 | **Draft next chapter** | The last chapter is accepted. [Check continuity](memory.md) or [branch](branches.md#choose-the-split) to change direction. |
 | **Resume** | [Finish interrupted work](troubleshooting.md#resume-after-an-interruption). |

@@ -21,6 +21,21 @@ For a longer premise, use `-` as the premise and supply standard input, for exam
 | `--revisions` | 1 | Automatic repair passes, 0–5. Zero leaves manual revision available. |
 | `--strict` | Off | Require a clear review before acceptance. [Compare review modes](writing.md#accept-and-continue). |
 
+## Names and edit history
+
+These commands run offline. Generate one suggestion at a time with `saga inspire person`, `saga inspire place` or `saga inspire thing`.
+
+```bash
+saga rename -p dry-atlas Maren Nia
+saga rename -p dry-atlas Maren Nia --apply
+saga undo -p dry-atlas
+saga redo -p dry-atlas
+```
+
+The first command previews linked names and text, including wording rules. Review the output before applying all matches. Matching is case-sensitive and respects whole catalog names. Check aliases manually. Renames require an unapproved plan without a copied opening.
+
+SAGA retains up to 20 previous saves in `plan-history.json` alongside the proposal. Keep this file private. Undo and redo operate on SAGA saves. Saving a new edit clears redo, and editing `book.json` externally can invalidate history. Approval locks the plan.
+
 ## Book fields
 
 Edit the unapproved `book.json` in a text editor. The remaining examples use [dry-atlas](../examples/the-dry-atlas.json). Substitute `harbor` if you generated your own. Dots below show nesting, so `outline.style` means the `style` field inside `outline`.

@@ -405,3 +405,46 @@ def test_long_title_fits_and_has_the_full_accessible_name(application: object) -
     view.resize(1400, 50)
     assert view.text() == name
     view.close()
+
+
+def test_inspiration_and_rename_are_reversible_across_chapters(
+    application: object, planned_book: Book
+) -> None:
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication, QDialog
+
+    from saga.desktop.editors import PlanEditor
+
+    editor = PlanEditor(planned_book)
+    editor.tabs.setCurrentIndex(1)
+    editor.cast.setCurrentCell(0, 0)
+    editor.suggest()
+    tool = editor.inspiration
+    old = tool.name.text()
+    tool.generate()
+    assert tool.name.text() != old
+
+    def confirm() -> None:
+        dialog = QApplication.activeModalWidget()
+        assert isinstance(dialog, QDialog)
+        dialog.accept()
+
+    QTimer.singleShot(0, confirm)
+    tool.use()
+    revised = editor.value()
+    assert revised.outline.viewpoints[0] == tool.name.text()
+    assert all("Ada" not in chapter.beat for chapter in revised.outline.chapters)
+    editor.edits.back()
+    assert editor.value() == planned_book
+    editor.edits.forward()
+    assert editor.value() == revised
+    editor.append_chapter()
+    editor.edits.back()
+    assert editor.value() == revised
+    editor.new_entry()
+    editor.insert_name("Sally")
+    editor.edits.back()
+    assert editor.form_data()["outline"]["entities"][-1]["name"] == ""
+    editor.edits.back()
+    assert editor.value() == revised
+    editor.close()

@@ -13,7 +13,9 @@ from pydantic import ValidationError
 from .branch import create_branch
 from .config.settings import Settings
 from .content import ContentManager
+from .editing import inspire, rename
 from .graph import require_empty_graph
+from .history import editable, save_plan, step
 from .inspection import inspect_book, report
 from .library import open_library
 from .model import Model
@@ -86,7 +88,27 @@ async def generate(
 
 
 async def run(options: argparse.Namespace) -> None:
+    if options.command == "inspire":
+        progress(inspire(options.category, []))
+        return
     files = ContentManager(options.project_dir)
+    if options.command in {"undo", "redo"}:
+        step(files, redo=options.command == "redo")
+        progress("Restored book.json.")
+        return
+    if options.command == "rename":
+        original = editable(files)
+        form = original.model_dump()
+        for change in rename(form, options.old, options.new):
+            progress(f"{change.label}\n- {change.before}\n+ {change.after}")
+            change.apply(form)
+        revised = Book.model_validate(form)
+        if options.apply:
+            save_plan(files, original, revised)
+            progress("Saved book.json.")
+        else:
+            progress("Preview only. Repeat with --apply to save.")
+        return
     if options.command == "branch":
         with files.lock(), open_library(files) as parent:
             create_branch(parent, ContentManager(options.to), options.after)

@@ -11,8 +11,9 @@ from pydantic import Field, model_validator
 from .author import outline
 from .branch import read_opening
 from .config.settings import Services
-from .content import ContentManager, decode, replace_private
+from .content import ContentManager, decode
 from .graph import Neo4jGraph, require_empty_graph
+from .history import save_plan as save_plan
 from .library import approve, database_path, open_library
 from .memory import Passage, find_phrase, recall
 from .model import Model
@@ -53,18 +54,6 @@ async def propose(files: ContentManager, request: BookRequest, model: Model) -> 
     files.create()
     files.write("book.json", candidate.model_dump_json(indent=2).encode())
     return candidate
-
-
-def save_plan(files: ContentManager, original: Proposal, edited: Proposal) -> Book:
-    with files.lock():
-        if database_path(files).exists():
-            raise ValueError("An approved plan cannot be changed. Start a branch instead.")
-        if decode(Proposal, files.read("book.json")) != original:
-            raise ValueError("The plan changed. Reopen the book before editing.")
-        book = Book.model_validate(edited.model_dump())
-        read_opening(files, book)
-        replace_private(files.path("book.json"), book.model_dump_json(indent=2).encode())
-        return book
 
 
 def graph_driver(settings: Services) -> AsyncDriver:

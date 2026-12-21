@@ -28,7 +28,12 @@ Resume any interrupted generation with generate -p PATH.""",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("desktop", help="open the desktop library and guided setup")
+    inspiration = commands.add_parser("inspire", help="suggest one name offline")
+    inspiration.add_argument("category", choices=["person", "place", "thing"])
     for name, help_text in (
+        ("rename", "preview an entity rename in a proposal, then use --apply to save"),
+        ("undo", "undo the last saved proposal edit"),
+        ("redo", "restore the last undone proposal edit"),
         ("bootstrap", "propose an editable book.json from a premise"),
         ("quick", "plan, approve, write and export a new book"),
         ("generate", "approve or continue a book from its last checkpoint"),
@@ -43,6 +48,10 @@ Resume any interrupted generation with generate -p PATH.""",
         command.add_argument(
             "-p", "--project-dir", type=Path, required=True, help="exact project path"
         )
+        if name == "rename":
+            command.add_argument("old")
+            command.add_argument("new")
+            command.add_argument("--apply", action="store_true", help="save all displayed changes")
         if name in {"bootstrap", "quick"}:
             command.add_argument("premise", help="story idea, or - to read from standard input")
             command.add_argument(

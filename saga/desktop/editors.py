@@ -1,6 +1,7 @@
 """Small forms for the premise, approved scene briefs and directed edits."""
 
 from collections.abc import Callable
+from copy import deepcopy
 from typing import Any
 
 from PySide6.QtCore import Qt
@@ -9,7 +10,9 @@ from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QHeaderView,
+    QInputDialog,
     QLineEdit,
+    QPlainTextEdit,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -18,8 +21,10 @@ from PySide6.QtWidgets import (
 )
 
 from ..draft import Replacement, Revision
+from ..editing import Form, rename
 from ..service import BookRequest
 from ..story import Book, Proposal, Record, SceneChapter
+from .tools import Edits, Inspiration, review
 from .widgets import area, button, choice, form, label, number, panel, problem, row, scroll
 
 
@@ -78,6 +83,8 @@ class NewStory(Editor):
         fields.addRow(self.strict)
         self.body.addLayout(fields)
         self.body.addStretch()
+        self.inspiration = Inspiration(self, self.premise.insertPlainText)
+        self.body.addLayout(row(button("Inspiration", self.inspiration.reveal), None))
         self.footer("Create plan")
         self.premise.setFocus()
 
@@ -201,6 +208,7 @@ class PlanEditor(Editor):
         parent: QWidget | None = None,
         *,
         opening: int = 0,
+        previous: list[Proposal] | None = None,
         save: Callable[[Book], None] | None = None,
     ) -> None:
         super().__init__("Edit story plan", parent)
@@ -237,7 +245,7 @@ class PlanEditor(Editor):
         cast, layout = panel(16)
         layout.addWidget(
             label(
-                "Use the same spelling in each scene. Select the characters who may narrate.",
+                "Double-click a name to rename it across the plan. Select who may narrate.",
                 "muted",
             )
         )
@@ -255,6 +263,7 @@ class PlanEditor(Editor):
         layout.addLayout(
             row(
                 button("Add entry", self.new_entry),
+                button("Rename", self.ask_name),
                 button("Remove selected", self.remove_entry),
                 None,
             )
@@ -291,18 +300,166 @@ class PlanEditor(Editor):
         self.chapter.setCurrentIndex(min(opening, len(self.chapters) - 1))
         self.select(self.chapter.currentIndex())
         self.chapter.currentIndexChanged.connect(self.select)
+        self.inspiration = Inspiration(self, self.insert_name)
+        self.edits = Edits(self.form_data, self.load)
+        self.previous = previous or []
+        self.history = button("History", self.browse)
+        self.history.setEnabled(bool(previous))
+        self.body.addLayout(
+            row(
+                self.edits.undo,
+                self.edits.redo,
+                self.history,
+                None,
+                button("Inspiration", self.suggest),
+            )
+        )
         self.footer("Save plan")
+        self.cast.itemChanged.connect(self.cast_changed)
+        self.cast.cellDoubleClicked.connect(self.double_click)
+        for text in self.tabs.findChildren(QPlainTextEdit):
+            text.textChanged.connect(self.watcher(text))
+        for line in (self.title, self.chapter_title):
+            line.textChanged.connect(self.watcher(line))
+        self.words.valueChanged.connect(self.watcher(self.words))
+        for scene in self.scenes:
+            for combo in (scene.place, scene.viewpoint):
+                combo.currentTextChanged.connect(self.watcher(combo))
+        self.tabs.currentChanged.connect(self.refresh_choices)
+
+    def watcher(self, widget: QWidget) -> Callable[[], None]:
+        def watch() -> None:
+            if self.index >= 0:
+                self.edits.changed((widget, self.index))
+
+        return watch
+
+    def cast_changed(self, item: QTableWidgetItem) -> None:
+        if item.column() == 3:
+            self.refresh_choices()
+        self.edits.changed()
+
+    def refresh_choices(self) -> None:
+        if self.opening or self.index < 0 or self.edits.loading:
+            return
+        data = self.form_data()["outline"]
+        places = [item["name"] for item in data["entities"] if item["kind"] == "place"]
+        for scene in self.scenes:
+            for combo, names in ((scene.place, places), (scene.viewpoint, data["viewpoints"])):
+                current = combo.currentText()
+                combo.blockSignals(True)
+                combo.clear()
+                combo.addItems(names)
+                combo.setCurrentText(current)
+                combo.blockSignals(False)
+
+    def browse(self) -> None:
+        labels = [
+            f"{i} save(s) ago — {plan.outline.title}" for i, plan in enumerate(self.previous, 1)
+        ]
+        item, ok = QInputDialog.getItem(self, "Plan history", "Load into editor", labels, 0, False)
+        if ok:
+            self.edits.replace(self.previous[labels.index(item)].model_dump())
+
+    def suggest(self) -> None:
+        entries = self.form_data()["outline"]["entities"]
+        self.inspiration.excluded = [entry["name"] for entry in entries]
+        i = self.cast.currentRow()
+        if self.tabs.currentIndex() == 1 and i >= 0:
+            self.inspiration.category.setCurrentText(
+                {"character": "Person", "place": "Place", "object": "Thing"}[entries[i]["kind"]]
+            )
+        if self.inspiration.name.text() in self.inspiration.excluded:
+            self.inspiration.generate()
+        self.inspiration.reveal()
+
+    def insert_name(self, name: str) -> None:
+        tab = self.tabs.currentIndex()
+        if tab == 0:
+            self.title.setText(name)
+        elif tab == 2 and self.index >= self.opening:
+            self.chapter_title.setText(name)
+        elif tab == 1 and not self.opening:
+            if self.cast.currentRow() < 0:
+                self.new_entry()
+            self.rename_selected(name)
+        else:
+            self.error.setText("The copied opening is read-only.")
+            self.error.show()
+
+    def double_click(self, i: int, column: int) -> None:
+        if column == 0:
+            self.ask_name()
+
+    def ask_name(self) -> None:
+        item = self.cast.item(self.cast.currentRow(), 0)
+        if item:
+            name, ok = QInputDialog.getText(self, "Rename", "New name", text=item.text())
+            if ok and name != item.text():
+                self.rename_selected(name)
+
+    def rename_selected(self, name: str) -> None:
+        i = self.cast.currentRow()
+        data = deepcopy(self.form_data())
+        old = data["outline"]["entities"][i]["name"]
+        self.error.hide()
+        if not old:
+            item = self.cast.item(i, 0)
+            assert item
+            item.setText(name)
+            self.refresh_choices()
+            return
+        try:
+            selected = review(self, rename(data, old, name))
+            if selected:
+                for change in selected:
+                    change.apply(data)
+                self.edits.replace(data)
+        except ValueError as error:
+            self.error.setText(problem(error))
+            self.error.show()
+
+    def load(self, data: Form) -> None:
+        outline = data["outline"]
+        self.title.setText(outline["title"])
+        self.words.setValue(data["target_words"])
+        self.premise.setPlainText(data["premise"])
+        self.voice.setPlainText(outline["style"])
+        self.setting.setPlainText(outline["setting"])
+        selected = self.cast.currentRow()
+        self.cast.setRowCount(0)
+        for entry in outline["entities"]:
+            self.add_entry(**entry, narrates=entry["name"] in outline["viewpoints"])
+        self.cast.setCurrentCell(min(selected, self.cast.rowCount() - 1), 0)
+        position = min(self.index, len(outline["chapters"]) - 1)
+        self.index = -1
+        self.chapters = outline["chapters"]
+        self.chapter.blockSignals(True)
+        self.chapter.clear()
+        self.chapter.addItems([f"{i}. {c['title']}" for i, c in enumerate(self.chapters, 1)])
+        self.chapter.setCurrentIndex(position)
+        self.chapter.blockSignals(False)
+        for scene in self.scenes:
+            scene.viewpoint.clear()
+            scene.viewpoint.addItems(outline["viewpoints"])
+            scene.place.clear()
+            scene.place.addItems([e["name"] for e in outline["entities"] if e["kind"] == "place"])
+        self.select(position)
 
     def new_entry(self) -> None:
         self.add_entry()
+        self.edits.changed()
 
     def add_entry(
         self, name: str = "", kind: str = "character", description: str = "", narrates: bool = False
     ) -> None:
         i = self.cast.rowCount()
+        self.cast.blockSignals(True)
         self.cast.insertRow(i)
         self.cast.setRowHeight(i, 46)
-        self.cast.setItem(i, 0, QTableWidgetItem(name))
+        item = QTableWidgetItem(name)
+        item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
+        self.cast.setItem(i, 0, item)
         kinds = choice(["character", "place", "object"])
         kinds.setCurrentText(kind)
         self.cast.setCellWidget(i, 1, kinds)
@@ -311,10 +468,18 @@ class PlanEditor(Editor):
         check.setCheckState(Qt.CheckState.Checked if narrates else Qt.CheckState.Unchecked)
         self.cast.setItem(i, 3, check)
         self.cast.setCurrentCell(i, 0)
+        self.cast.blockSignals(False)
+        kinds.currentIndexChanged.connect(self.kind_changed)
+
+    def kind_changed(self) -> None:
+        self.edits.changed()
+        self.refresh_choices()
 
     def remove_entry(self) -> None:
         if self.cast.currentRow() >= 0:
             self.cast.removeRow(self.cast.currentRow())
+            self.edits.changed()
+            self.refresh_choices()
 
     def append_chapter(self) -> None:
         if len(self.chapters) >= 120:
@@ -333,6 +498,7 @@ class PlanEditor(Editor):
         )
         self.chapter.addItem(name)
         self.chapter.setCurrentIndex(len(self.chapters) - 1)
+        self.edits.changed()
 
     def record(self) -> None:
         if self.index >= self.opening:
@@ -345,7 +511,7 @@ class PlanEditor(Editor):
 
     def select(self, i: int) -> None:
         self.record()
-        self.index = i
+        self.index = -1
         data = self.chapters[i]
         self.section.setEnabled(i >= self.opening)
         self.chapter_title.setText(data["title"])
@@ -354,12 +520,13 @@ class PlanEditor(Editor):
         self.required.setPlainText("\n".join(data["required_phrases"]))
         self.forbidden.setPlainText("\n".join(data["forbidden_phrases"]))
         self.scene_scroll.verticalScrollBar().setValue(0)
+        self.index = i
 
-    def value(self) -> Book:
+    def form_data(self) -> Form:
         self.record()
-        data = self.original.model_dump()
+        data = self.original.model_dump(exclude={"outline": {"chapters"}})
         data["target_words"] = self.words.value()
-        data["outline"].update(title=self.title.text(), chapters=self.chapters)
+        data["outline"].update(title=self.title.text(), chapters=self.chapters.copy())
         if not self.opening:
             entities = []
             voices = []
@@ -384,7 +551,10 @@ class PlanEditor(Editor):
                 entities=entities,
                 viewpoints=voices,
             )
-        return Book.model_validate(data)
+        return data
+
+    def value(self) -> Book:
+        return Book.model_validate(self.form_data())
 
     def accept(self) -> None:
         try:
