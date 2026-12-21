@@ -1,21 +1,24 @@
 """Desktop views of the same sealed chapters and workflow used by the CLI."""
 
+import os
 from collections.abc import Callable
+from contextlib import ExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
+from PySide6.QtCore import QFile
 
 from ..branch import Opening, create_branch
 from ..content import ContentManager, decode
 from ..draft import Action, Draft, Replacement
 from ..library import database_path, open_library
 from ..model import Model
-from ..repair import RepairReport, assess
+from ..repair import RepairJob, RepairReport, assess
 from ..service import graph_driver, write
 from ..story import Assessment, Finding, Project, Proposal, Publication, Reference, ScenePlan
 from .managed import ManagedGraph
-from .profiles import Shelf
+from .profiles import Profile, Shelf
 
 
 @dataclass(frozen=True)
@@ -150,3 +153,63 @@ async def work_on(
             expected=story.expected,
             note=note,
         )
+
+
+def move_to_trash(path: Path) -> Path:
+    file = QFile(str(path))
+    if not file.moveToTrash():
+        raise OSError(f"Could not move {path} to the Trash.")
+    return Path(file.fileName())
+
+
+def unfinished_repairs(files: ContentManager, shelf: Shelf) -> list[Path]:
+    """Interrupted repair copies of this book, found by the chapter they started after."""
+    if not database_path(files).exists():
+        return []
+    with open_library(files) as library:
+        starts = {library.project.digest, *(chapter.digest for chapter in library.accepted)}
+    found = []
+    for record in sorted(shelf.books.glob(".*.repair/repair.json")):
+        try:
+            job = decode(RepairJob, record.read_bytes())
+        except (OSError, ValueError):
+            continue
+        if job.source in starts:
+            found.append(record.parent)
+    return found
+
+
+def delete_book(path: Path, shelf: Shelf, server: ManagedGraph) -> None:
+    """Move a book, its private graph and its connection settings to the Trash together.
+
+    An unfinished repair of the book can no longer be resumed, so it goes too.
+    """
+    files = ContentManager(path)
+    with ExitStack() as locks:
+        locks.enter_context(files.lock())
+        folders = [(path, path)]
+        for copy in unfinished_repairs(files, shelf):
+            locks.enter_context(ContentManager(copy).lock(repairing=True))
+            folders.append((copy, copy.with_name(copy.name[1:].removesuffix(".repair"))))
+        items: list[Path] = []
+        for folder, destination in folders:
+            connection = shelf.profile_path(destination)
+            graph = None
+            if connection.exists():
+                try:
+                    profile = Profile.load(connection)
+                except ValueError as error:
+                    raise ValueError(
+                        f"Could not read this book’s connection settings, so its graph is unknown. Check {connection}"
+                    ) from error
+                graph = server.release(profile)
+            items.extend(item for item in (folder, graph, connection) if item)
+        moved: list[tuple[Path, Path]] = []
+        try:
+            for item in items:
+                if item.exists():
+                    moved.append((item, move_to_trash(item)))
+        except OSError:
+            for original, trashed in reversed(moved):
+                os.rename(trashed, original)
+            raise

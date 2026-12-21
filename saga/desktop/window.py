@@ -28,7 +28,7 @@ from ..memory import Passage
 from ..model import Model
 from ..service import propose, save_plan, search
 from ..story import Book, Proposal
-from .books import snapshot, work_on
+from .books import delete_book, snapshot, work_on
 from .chat import Chat
 from .editors import EditScene, NewStory, PlanEditor
 from .jobs import Activity, Progress
@@ -68,6 +68,12 @@ class Window(QMainWindow):
         self.library.itemActivated.connect(self.choose_book)
         rail.addWidget(self.library, 1)
         rail.addWidget(button("Open folder…", self.open_folder))
+        self.delete = button("Delete book…", self.delete_selected)
+        self.library.currentItemChanged.connect(
+            lambda item: self.delete.setVisible(item is not None)
+        )
+        self.delete.hide()
+        rail.addWidget(self.delete)
         self.theme = button("Dark theme", self.toggle_theme)
         rail.addWidget(self.theme)
         rail.addWidget(button("Settings", self.setup))
@@ -271,6 +277,45 @@ class Window(QMainWindow):
                 self.status.setText("Opened the repaired copy. The original book is unchanged.")
 
         self.activity.start(process, ready)
+
+    def delete_selected(self) -> None:
+        item = self.library.currentItem()
+        if not item:
+            return
+        path = Path(item.data(Qt.ItemDataRole.UserRole))
+        dialog = QMessageBox(self)
+        dialog.setIcon(QMessageBox.Icon.Warning)
+        dialog.setWindowTitle("Delete book?")
+        dialog.setTextFormat(Qt.TextFormat.PlainText)
+        dialog.setText(f"Move “{item.text()}” to the Trash?")
+        dialog.setInformativeText(
+            f"This moves everything in this folder:\n{path}\n\n"
+            "The book’s private graph, saved connection settings and any unfinished "
+            "memory repair go with it. Branches, repaired copies and external databases "
+            "stay as they are."
+        )
+        confirm = dialog.addButton("Move to Trash", QMessageBox.ButtonRole.DestructiveRole)
+        dialog.setDefaultButton(dialog.addButton(QMessageBox.StandardButton.Cancel))
+        dialog.exec()
+        confirmed = dialog.clickedButton() is confirm
+        dialog.deleteLater()
+        if not confirmed:
+            return
+        title = item.text()
+
+        async def process(progress: Progress) -> None:
+            progress(f"Moving “{title}” to the Trash…")
+            delete_book(path, self.shelf, self.server)
+
+        def done(_: None) -> None:
+            story = self.reader.story
+            if story and story.files.root == path:
+                self.reader.story = story = None
+                self.pages.setCurrentIndex(0)
+            self.refresh_library(story.files.root if story else None)
+            self.status.setText(f"Moved “{title}” to the Trash.")
+
+        self.activity.start(process, done)
 
     def reveal(self) -> None:
         story = self.reader.story

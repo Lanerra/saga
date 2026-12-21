@@ -67,6 +67,12 @@ def test_managed_database_switch_restart_and_persistence(
         assert count(first, False) == 1
         assert count(second, True) == 0
         assert count(first, False) == 1
+        assert server.release(second) == shelf.data / "graphs" / str(second.managed)
+        assert server.active == first.managed
+        with pytest.raises(OSError, match="port"):
+            ManagedGraph(shelf, runtime).release(first)
+        server.release(first)
+        assert server.active is None and server.process is None
     finally:
         server.close()
     for profile in [first, second]:

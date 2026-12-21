@@ -1,4 +1,4 @@
-# Branches, exports and backups
+# Branches, exports, backups and deletion
 
 [Desktop guide](README.md) · [Review and revision](review.md) · [Recovery](troubleshooting.md#approved-books)
 
@@ -48,5 +48,13 @@ Close SAGA and any other sessions writing to the book. Back up the following tog
 If you set absolute `XDG_DATA_HOME` or `XDG_CONFIG_HOME` paths, use the corresponding `saga/` directories there. For external Neo4j, back up the matching database separately. Store backups privately because settings contain plaintext secrets.
 
 Restore the matching set to its original paths. A Markdown export preserves the prose alone. Resuming work requires the book, its graph and connection settings. See [update and uninstall instructions](../../README.md#pause-update-or-uninstall).
+
+## Delete a book
+
+Select the book in **Your library** and choose **Delete book…** below the list. Check the title and folder, then choose **Move to Trash**. Everything in the book folder goes, along with its private managed graph and its saved connection settings. Removing the book folder by hand leaves the other two behind. An [unfinished memory repair](memory.md#repair-story-memory) of the book goes too, since it can only be resumed from the original.
+
+Branches and finished **Repaired ·** copies are separate books and stay. An external database also stays, so clear it yourself before using it for another book. SAGA refuses to delete a book that another session is using, and puts everything back if one part cannot be moved.
+
+The Trash holds up to three items named with long codes. To recover the book, return all of them to the locations in [Back up a book](#back-up-a-book) under their original names: the folder with `book.json` to `books/`, the folder with `data` and `conf` to `graphs/`, and the `.json` file to `~/.config/saga/books/`. That file contains keys and passwords in plaintext until you empty the Trash.
 
 [Desktop guide](README.md) · [Plan a new scene](planning.md#chapters-and-scenes) · [Troubleshooting](troubleshooting.md)

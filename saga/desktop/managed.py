@@ -79,6 +79,21 @@ class ManagedGraph:
         self.process = None
         self.active = None
 
+    def release(self, profile: Profile) -> Path | None:
+        """Stop this book's own database and locate its files, refusing one in use elsewhere."""
+        if not profile.managed:
+            return None
+        if self.active == profile.managed:
+            self.close()
+        port = urlsplit(profile.services.neo4j_uri or "").port
+        with socket.socket() as probe:
+            probe.settimeout(2)
+            if port and probe.connect_ex(("127.0.0.1", port)) == 0:
+                raise OSError(
+                    f"The local graph port {port} is busy. Close the other instance and try again."
+                )
+        return self.root / profile.managed
+
     def open(self, profile: Profile, *, create: bool) -> None:
         if self.active == profile.managed and self.process and self.process.poll() is None:
             return
