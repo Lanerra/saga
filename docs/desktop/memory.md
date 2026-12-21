@@ -4,6 +4,12 @@
 
 Use **Characters** to follow a person, **Memory** to find a passage and **Review** to check the current draft. The first two draw their history from accepted chapters. A scene waiting for your decision has not joined that history yet.
 
+## Ask about the book
+
+After accepting a chapter, choose **Ask** beside the book title. Ask *Why does Ivo need the chart?* The writer gets up to five passages from this book’s accepted prose and the last four exchanges. SAGA tries literal matches first. With [embeddings](setup.md#choose-story-memory), it can then search by meaning. Otherwise, include the exact name or try a phrase from the book.
+
+Read the retrieved paragraphs and locations below each answer to verify it. The model may miss details or make an inference. This conversation leaves the book unchanged. Use [Brainstorm](planning.md#brainstorm-with-your-writer) for proposals.
+
 ## Follow a character
 
 1. Open **Characters** and choose a name. The first description is the character at the opening of the book.

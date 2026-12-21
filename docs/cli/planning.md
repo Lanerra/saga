@@ -21,6 +21,18 @@ For a longer premise, use `-` as the premise and supply standard input, for exam
 | `--revisions` | 1 | Automatic repair passes, 0–5. Zero leaves manual revision available. |
 | `--strict` | Off | Require a clear review before acceptance. [Compare review modes](writing.md#accept-and-continue). |
 
+## Interactive planning
+
+```bash
+saga chat --premise "A mapmaker loses the ocean."
+saga chat -p dry-atlas "What could make the decision harder?"
+saga chat -p dry-atlas
+```
+
+Use the first command to develop a premise and style before [bootstrap](#create-a-proposal). Copy the result into your premise. A single question previews suggestions without writing. Omit the question to keep talking. A blank question ends the session.
+
+Try *Move the discovery of the handprint to chapter two and update the affected scenes.* Review the numbered changes. Enter numbers separated by spaces to save those edits together, or press Enter to skip. Use [undo](#names-and-edit-history) to reverse a save. The writer receives the current form or proposal and up to four recent exchanges. You control names, chapter count, new entries and exact phrases. Approved books switch to [read-only questions](library.md#ask-the-writer).
+
 ## Names and edit history
 
 These commands run offline. Generate one suggestion at a time with `saga inspire person`, `saga inspire place` or `saga inspire thing`.

@@ -2,6 +2,12 @@
 
 [CLI guide](README.md) · [Draft and revise](writing.md) · [Recover a project](recovery.md)
 
+## Ask the writer
+
+After approval, `saga chat -p dry-atlas "Why does Ivo need the chart?"` asks the approved writer about accepted chapters. Omit the question for a conversation. SAGA sends up to five original paragraphs and four recent exchanges. Check the supplied sources against the answer. Held drafts stay out of search.
+
+A literal hit avoids embedding calls. Otherwise SAGA uses the book’s configured scene vectors and ranks paragraphs by meaning, or looks for a named catalog entry if semantic search is off. For just the source text, use [recall](#find-a-passage). For edits before approval, try [interactive planning](planning.md#interactive-planning).
+
 ## Find a passage
 
 ```bash

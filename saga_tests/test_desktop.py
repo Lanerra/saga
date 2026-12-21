@@ -448,3 +448,47 @@ def test_inspiration_and_rename_are_reversible_across_chapters(
     editor.edits.back()
     assert editor.value() == revised
     editor.close()
+
+
+def test_floating_chat_needs_review_and_preserves_newer_user_edits(application: object) -> None:
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication, QDialog
+
+    from saga.assistant import Exchange, Response
+    from saga.config.settings import Services
+    from saga.desktop.editors import NewStory
+    from saga.editing import Change
+
+    settings = Services(model="writer")
+    editor = NewStory(settings=settings)
+    editor.show()
+    editor.brainstorm(settings, editor.edits)
+    chat = editor.chat
+    assert chat and chat.isVisible()
+    chat.original = editor.form_data()
+    chat.receive(
+        Response(
+            Exchange(question="An idea?", answer="Try this."),
+            [Change(("premise",), "", "A ferry.")],
+            [],
+        )
+    )
+    assert not editor.premise.toPlainText()
+
+    def confirm() -> None:
+        review = QApplication.activeModalWidget()
+        assert isinstance(review, QDialog)
+        review.accept()
+
+    editor.premise.setPlainText("My own idea.")
+    QTimer.singleShot(0, confirm)
+    chat.apply()
+    assert editor.premise.toPlainText() == "My own idea."
+    editor.edits.back()
+    QTimer.singleShot(0, confirm)
+    chat.apply()
+    assert editor.premise.toPlainText() == "A ferry."
+    editor.edits.back()
+    assert editor.premise.toPlainText() == ""
+    editor.reject()
+    assert not chat.isVisible()

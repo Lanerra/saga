@@ -28,6 +28,7 @@ from ..model import Model
 from ..service import propose, save_plan, search
 from ..story import Book, Proposal
 from .books import snapshot, work_on
+from .chat import Chat
 from .editors import EditScene, NewStory, PlanEditor
 from .jobs import Activity, Progress
 from .managed import ManagedGraph
@@ -98,10 +99,11 @@ class Window(QMainWindow):
         main, layout = panel()
         self.title = BookTitle()
         self.meta = label("", "muted")
+        self.ask_button = button("Ask", self.ask_book)
         self.branch_button = button("Branch…", self.branch)
         self.export = button("Export…", self.save_export, "primary")
         self.folder = button("Show files", self.reveal)
-        header = row(self.title, self.folder, self.branch_button, self.export)
+        header = row(self.title, self.ask_button, self.folder, self.branch_button, self.export)
         header.setStretch(0, 1)
         layout.addLayout(header)
         layout.addWidget(self.meta)
@@ -228,6 +230,7 @@ class Window(QMainWindow):
         self.branch_button.setVisible(bool(story.history))
         self.export.setVisible(story.complete)
         self.edit.setVisible(not story.project)
+        self.ask_button.setVisible(bool(story.history))
         self.automatic.setVisible(
             bool(story.project and not held and not story.complete and not story.pending)
         )
@@ -281,7 +284,7 @@ class Window(QMainWindow):
                 return
             settings = self.shelf.defaults()
         assert settings
-        dialog = self.idea or NewStory(self)
+        dialog = self.idea or NewStory(self, settings=settings)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             dialog.deleteLater()
             self.idea = None
@@ -315,7 +318,12 @@ class Window(QMainWindow):
         try:
             past = history(story.files, story.plan).past
             dialog = PlanEditor(
-                story.plan, self, opening=story.opening, save=save, previous=past[::-1]
+                story.plan,
+                self,
+                opening=story.opening,
+                save=save,
+                previous=past[::-1],
+                settings=self.shelf.defaults(),
             )
         except (ValueError, OSError) as error:
             self.status.setText(problem(error))
@@ -377,6 +385,18 @@ class Window(QMainWindow):
         dialog = EditScene(story.held.scenes, self)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.run("revise", dialog.value())
+        dialog.deleteLater()
+
+    def ask_book(self) -> None:
+        story = self.reader.story
+        assert story and story.project
+        try:
+            settings = self.shelf.bound(story.files.root, story.project.services).services
+        except (ValueError, OSError) as error:
+            self.status.setText(problem(error))
+            return
+        dialog = Chat(self, settings, files=story.files)
+        dialog.exec()
         dialog.deleteLater()
 
     def lookup(self, query: str) -> None:

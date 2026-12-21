@@ -4,6 +4,18 @@
 
 Open the book and select **Edit plan** below the **Plan** tab while the plan is still a proposal. The three tabs share one **Save plan** button. **Cancel** discards unsaved changes across the tabs. Each scene you approve becomes a writing assignment. The most useful edit is often to move one sentence from the end of a scene to the start of the next.
 
+## Brainstorm with your writer
+
+In **New story** or **Edit plan**, choose **Brainstorm**. Move the floating window beside the form. Start with a question like *What could make a mapmaker afraid to sign a chart?* For an edit, try *Give Ivo a reason to hide the tide chart. Suggest an edit to his description.*
+
+![Example conversation with a proposed edit](images/brainstorm.png)
+
+**Send** shares the current premise and style or the open plan, your question and up to four recent exchanges with your configured writer. **Stop** cancels a request. Closing the editor ends the session.
+
+**Review edits** shows the proposed replacements. Uncheck any you want to skip, then choose **Apply selected**. You can keep talking without accepting edits. If you changed the form during the request, ask again. **Undo** reverses a group of edits. **Create plan** or **Save plan** remains your decision.
+
+The assistant can propose premise and style text, titles, setting, descriptions and scene details across chapters. Add entries and chapters, rename entities and set exact wording yourself. Finish required fields before applying plan edits. For an approved book use [Ask](memory.md#ask-about-the-book).
+
 ## Story
 
 Use **Title** for the name shown in the library and export. **Premise** is the book’s central problem. **Voice and style** guides every scene. **Setting** describes where and when the book opens. Changing the premise does not regenerate the scenes. Update the affected briefs too.

@@ -20,10 +20,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ..config.settings import Services
 from ..draft import Replacement, Revision
 from ..editing import Form, rename
 from ..service import BookRequest
 from ..story import Book, Proposal, Record, SceneChapter
+from .chat import Chat
 from .tools import Edits, Inspiration, review
 from .widgets import area, button, choice, form, label, number, panel, problem, row, scroll
 
@@ -37,14 +39,35 @@ class Editor(QDialog):
         self.body.setSpacing(16)
         self.body.addWidget(label(title, "heading"))
         self.setMinimumWidth(520)
+        self.chat: Chat | None = None
+
+    def brainstorm(self, settings: Services | None, edits: Edits, opening: int = 0) -> None:
+        if not settings:
+            self.error.setText("Choose a writer in Settings first.")
+            self.error.show()
+            return
+        if not self.chat:
+            self.chat = Chat(self, settings, edits, opening=opening)
+            self.chat.activity.changed.connect(self.confirm.setDisabled)
+        self.chat.reveal()
+
+    def reject(self) -> None:
+        if self.chat and self.chat.activity.busy:
+            self.chat.activity.cancel()
+            return
+        super().reject()
+
+    def done(self, result: int) -> None:
+        for tool in self.findChildren(QDialog):
+            tool.hide()
+        super().done(result)
 
     def footer(self, confirm: str) -> None:
         self.error = label("", "error")
         self.error.hide()
         self.body.addWidget(self.error)
-        self.body.addLayout(
-            row(None, button("Cancel", self.reject), button(confirm, self.accept, "primary"))
-        )
+        self.confirm = button(confirm, self.accept, "primary")
+        self.body.addLayout(row(None, button("Cancel", self.reject), self.confirm))
 
     def value(self) -> Record:
         raise NotImplementedError
@@ -60,7 +83,7 @@ class Editor(QDialog):
 
 
 class NewStory(Editor):
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, *, settings: Services | None = None) -> None:
         super().__init__("New story", parent)
         self.resize(600, 560)
         self.body.addWidget(label("What happens in your story?"))
@@ -84,9 +107,27 @@ class NewStory(Editor):
         self.body.addLayout(fields)
         self.body.addStretch()
         self.inspiration = Inspiration(self, self.premise.insertPlainText)
-        self.body.addLayout(row(button("Inspiration", self.inspiration.reveal), None))
+        self.edits = Edits(self.form_data, self.load)
+        self.premise.textChanged.connect(lambda: self.edits.changed(self.premise))
+        self.voice.textChanged.connect(lambda: self.edits.changed(self.voice))
+        self.body.addLayout(
+            row(
+                self.edits.undo,
+                self.edits.redo,
+                None,
+                button("Inspiration", self.inspiration.reveal),
+                button("Brainstorm", lambda: self.brainstorm(settings, self.edits)),
+            )
+        )
         self.footer("Create plan")
         self.premise.setFocus()
+
+    def form_data(self) -> Form:
+        return {"premise": self.premise.toPlainText(), "style": self.voice.text()}
+
+    def load(self, data: Form) -> None:
+        self.premise.setPlainText(data["premise"])
+        self.voice.setText(data["style"])
 
     def value(self) -> BookRequest:
         premise = self.premise.toPlainText().strip()
@@ -208,6 +249,7 @@ class PlanEditor(Editor):
         parent: QWidget | None = None,
         *,
         opening: int = 0,
+        settings: Services | None = None,
         previous: list[Proposal] | None = None,
         save: Callable[[Book], None] | None = None,
     ) -> None:
@@ -312,6 +354,7 @@ class PlanEditor(Editor):
                 self.history,
                 None,
                 button("Inspiration", self.suggest),
+                button("Brainstorm", lambda: self.brainstorm(settings, self.edits, self.opening)),
             )
         )
         self.footer("Save plan")

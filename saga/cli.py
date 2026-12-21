@@ -10,14 +10,15 @@ from neo4j import AsyncDriver
 from neo4j.exceptions import DriverError, Neo4jError
 from pydantic import ValidationError
 
-from .branch import create_branch
+from .assistant import Exchange, ask, citation, revised
+from .branch import Opening, create_branch
 from .config.settings import Settings
-from .content import ContentManager
+from .content import ContentManager, decode
 from .editing import inspire, rename
 from .graph import require_empty_graph
 from .history import editable, save_plan, step
 from .inspection import inspect_book, report
-from .library import open_library
+from .library import database_path, open_library
 from .model import Model
 from .service import BookRequest, graph_driver, propose, search, write
 from .story import Book, Finding
@@ -87,7 +88,56 @@ async def generate(
             progress(f"Manuscript saved to {library.export()}")
 
 
+async def chat(options: argparse.Namespace, model: Model) -> None:
+    files = ContentManager(options.project_dir) if options.project_dir else None
+    approved = files if files and database_path(files).exists() else None
+    proposal = editable(files) if files and not approved else None
+    form = proposal.model_dump() if proposal else {"premise": options.premise or "", "style": ""}
+    opening = (
+        len(decode(Opening, files.read("branch.json")).chapters)
+        if files and proposal and proposal.branch
+        else 0
+    )
+    conversation: list[Exchange] = []
+    while True:
+        if options.question is None:
+            progress("Your question (blank to finish)")
+            question = sys.stdin.readline().strip()
+            if not question:
+                return
+        else:
+            question = options.question
+        reply = await ask(model, question, conversation, form, opening=opening, files=approved)
+        conversation.append(reply.exchange)
+        progress(reply.exchange.answer)
+        for source in reply.sources:
+            progress(f"{citation(source)}\n{source.text}")
+        if approved and not reply.sources:
+            progress("No matching passages. Try an exact phrase or character name.")
+        for i, change in enumerate(reply.changes, 1):
+            progress(f"{i}. {change.label}\n- {change.before}\n+ {change.after}")
+        if options.question is not None:
+            return
+        if reply.changes:
+            progress("Apply which numbers? Separate with spaces, or press Enter to skip.")
+            indices = set(map(int, sys.stdin.readline().split()))
+            if not indices:
+                continue
+            if not indices.issubset(range(1, len(reply.changes) + 1)):
+                raise ValueError("Select only displayed changes.")
+            form = revised(form, [reply.changes[i - 1] for i in sorted(indices)])
+            if files and proposal:
+                proposal = save_plan(files, proposal, Book.model_validate(form))
+                progress("Saved book.json. Use saga undo to reverse this edit.")
+            else:
+                progress(f"Premise — {form['premise']}\nStyle — {form['style']}")
+
+
 async def run(options: argparse.Namespace) -> None:
+    if options.command == "chat":
+        async with httpx.AsyncClient(trust_env=False, timeout=None) as client:
+            await chat(options, Model(Settings(), client))
+        return
     if options.command == "inspire":
         progress(inspire(options.category, []))
         return

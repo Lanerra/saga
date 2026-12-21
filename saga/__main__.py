@@ -28,6 +28,15 @@ Resume any interrupted generation with generate -p PATH.""",
     )
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("desktop", help="open the desktop library and guided setup")
+    chat = commands.add_parser(
+        "chat", help="brainstorm, refine a proposal or ask about accepted chapters"
+    )
+    source = chat.add_mutually_exclusive_group()
+    source.add_argument("-p", "--project-dir", type=Path, help="proposal or approved book")
+    source.add_argument("--premise", help="starting idea for a new story")
+    chat.add_argument(
+        "question", nargs="?", help="one read-only question, omit for interactive mode"
+    )
     inspiration = commands.add_parser("inspire", help="suggest one name offline")
     inspiration.add_argument("category", choices=["person", "place", "thing"])
     for name, help_text in (
