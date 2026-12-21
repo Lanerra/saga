@@ -2,13 +2,21 @@
 
 import os
 import signal
+import sys
 from importlib.util import find_spec
+
+
+def has_display() -> bool:
+    """X11 and Wayland announce a session in the environment. macOS does not, so leave it to Qt."""
+    return sys.platform == "darwin" or any(
+        os.environ.get(key) for key in ("DISPLAY", "WAYLAND_DISPLAY", "QT_QPA_PLATFORM")
+    )
 
 
 def main() -> None:
     if find_spec("PySide6") is None:
         raise SystemExit("Install the SAGA desktop package or run uv sync --extra desktop first.")
-    if not any(os.environ.get(key) for key in ("DISPLAY", "WAYLAND_DISPLAY", "QT_QPA_PLATFORM")):
+    if not has_display():
         raise SystemExit(
             "SAGA desktop needs a graphical session. Use saga --help for CLI commands."
         )

@@ -1,10 +1,13 @@
 """Immutable local files beneath an explicitly selected, private project directory."""
 
+import ctypes
 import fcntl
 import json
 import os
 import re
+import secrets
 import stat
+import sys
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -14,6 +17,8 @@ from typing import Never
 from pydantic import BaseModel
 
 from .story import Record, checksum
+
+_RENAME_EXCL = 0x4  # <stdio.h> on macOS
 
 
 def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -35,10 +40,28 @@ def decode[T: BaseModel](model: type[T], data: bytes | str) -> T:
     return model.model_validate(data_object)
 
 
+def _flush(descriptor: int) -> None:
+    """Reach stable storage. On macOS fsync can leave data in the drive's cache."""
+    if sys.platform == "darwin":
+        fcntl.fcntl(descriptor, fcntl.F_FULLFSYNC)
+    else:
+        os.fsync(descriptor)
+
+
+def _rename_exclusive(directory: int, source: str, target: str) -> None:
+    """Give a finished temporary file its only name, failing if the name exists (macOS)."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    rename = libc.renameatx_np
+    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    if rename(directory, os.fsencode(source), directory, os.fsencode(target), _RENAME_EXCL):
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), target)
+
+
 def _sync(directory: Path) -> None:
     descriptor = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        os.fsync(descriptor)
+        _flush(descriptor)
     finally:
         os.close(descriptor)
 
@@ -48,7 +71,7 @@ def replace_private(path: Path, data: bytes) -> None:
     with tempfile.NamedTemporaryFile(dir=path.parent, delete_on_close=False) as temporary:
         temporary.write(data)
         temporary.flush()
-        os.fsync(temporary.fileno())
+        _flush(temporary.fileno())
         os.replace(temporary.name, path)
         _sync(path.parent)
 
@@ -105,17 +128,42 @@ class ContentManager:
             _sync(target.parent.parent)
         directory = os.open(target.parent, os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
-            # An unnamed Linux inode has exactly one name even after a crash during publication.
-            descriptor = os.open(".", os.O_TMPFILE | os.O_WRONLY, 0o600, dir_fd=directory)
-            with os.fdopen(descriptor, "wb") as temporary:
-                temporary.write(data)
-                temporary.flush()
-                os.fsync(descriptor)
-                os.link(f"/proc/self/fd/{descriptor}", target.name, dst_dir_fd=directory)
-                os.fsync(directory)
+            if hasattr(os, "O_TMPFILE"):
+                # An unnamed Linux inode has exactly one name even after a crash during publication.
+                descriptor = os.open(".", os.O_TMPFILE | os.O_WRONLY, 0o600, dir_fd=directory)
+                with os.fdopen(descriptor, "wb") as temporary:
+                    temporary.write(data)
+                    temporary.flush()
+                    os.fsync(descriptor)
+                    os.link(f"/proc/self/fd/{descriptor}", target.name, dst_dir_fd=directory)
+                    os.fsync(directory)
+            elif sys.platform == "darwin":
+                self._publish_darwin(directory, target.name, data)
+            else:
+                raise OSError("Publishing project files needs Linux O_TMPFILE or macOS")
         finally:
             os.close(directory)
         return target
+
+    @staticmethod
+    def _publish_darwin(directory: int, name: str, data: bytes) -> None:
+        """Exclusive rename keeps one name per file. A crash can leave only a hidden temporary."""
+        temporary_name = f".{name}.{secrets.token_hex(8)}.partial"
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+        descriptor = os.open(temporary_name, flags, 0o600, dir_fd=directory)
+        try:
+            with os.fdopen(descriptor, "wb") as temporary:
+                temporary.write(data)
+                temporary.flush()
+                _flush(descriptor)
+            _rename_exclusive(directory, temporary_name, name)
+        except BaseException:
+            try:
+                os.unlink(temporary_name, dir_fd=directory)
+            except FileNotFoundError:
+                pass
+            raise
+        _flush(directory)
 
     def put(self, value: Record | str) -> str:
         data = value.encode()

@@ -1,4 +1,5 @@
 import os
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -272,11 +273,36 @@ def test_scene_edits_survive_switching_mode_and_scene(application: object) -> No
     dialog.close()
 
 
+@pytest.mark.parametrize(
+    "platform, variable, expected",
+    [
+        ("linux", None, False),
+        ("linux", "DISPLAY", True),
+        ("linux", "WAYLAND_DISPLAY", True),
+        ("linux", "QT_QPA_PLATFORM", True),
+        ("darwin", None, True),
+    ],
+)
+def test_display_check_only_needs_the_environment_off_macos(
+    monkeypatch: pytest.MonkeyPatch, platform: str, variable: str | None, expected: bool
+) -> None:
+    from saga.desktop import has_display
+
+    for key in ("DISPLAY", "WAYLAND_DISPLAY", "QT_QPA_PLATFORM"):
+        monkeypatch.delenv(key, raising=False)
+    if variable:
+        monkeypatch.setenv(variable, "test")
+    monkeypatch.setattr(sys, "platform", platform)
+    assert has_display() is expected
+
+
 def test_desktop_command_has_offline_help_and_checks_display() -> None:
     from .test_cli import invoke
 
     result = invoke("desktop", "--help")
     assert result.returncode == 0 and "desktop" in result.stdout
+    if sys.platform == "darwin":
+        return  # The app would open: macOS has no display variable to check.
     unavailable = invoke("desktop")
     assert unavailable.returncode == 1 and "graphical session" in unavailable.stderr
 
