@@ -20,6 +20,15 @@ class Profile(Record):
     services: Services
     managed: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
 
+    @classmethod
+    def load(cls, path: Path) -> "Profile":
+        profile = decode(cls, path.read_bytes())
+        services = profile.services
+        if "embedding_protocol" not in services.model_fields_set and services.openai_embeddings:
+            services = services.model_copy(update={"embedding_protocol": "ollama"})
+            return cls(services=services, managed=profile.managed)
+        return profile
+
     def with_writer(self, settings: Services) -> "Profile":
         graph = self.services
         return Profile(
@@ -68,7 +77,7 @@ class Shelf:
         path = self.config / "settings.json"
         if not path.exists():
             return None
-        return decode(Profile, path.read_bytes()).services
+        return Profile.load(path).services
 
     def save(self, settings: Services) -> None:
         Profile(services=settings).save(self.config / "settings.json")
@@ -85,7 +94,7 @@ class Shelf:
         if settings.neo4j_uri:
             result = Profile(services=settings)
         else:
-            existing = decode(Profile, dest.read_bytes()) if dest.exists() else None
+            existing = Profile.load(dest) if dest.exists() else None
             if not existing or not existing.managed:
                 with socket.socket() as listener:
                     listener.bind(("127.0.0.1", 0))
@@ -104,7 +113,7 @@ class Shelf:
         dest = self.profile_path(path)
         defaults = self.defaults()
         if dest.exists():
-            profile = decode(Profile, dest.read_bytes())
+            profile = Profile.load(dest)
             if profile.services.binding == binding:
                 if defaults:
                     updated = (

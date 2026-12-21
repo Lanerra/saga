@@ -22,38 +22,42 @@ NEO4J_VERSION = (2026, 10, 2)
 
 
 def _neo4j_version(lib: Path) -> tuple[int, ...] | None:
-    for jar in lib.glob("neo4j-*.jar"):
-        if found := re.fullmatch(r"neo4j-(\d+)\.(\d+)\.(\d+)\.jar", jar.name):
-            return tuple(int(part) for part in found.groups())
-    return None
+    versions = [
+        tuple(int(part) for part in found.groups())
+        for jar in lib.glob("neo4j-*.jar")
+        if (found := re.fullmatch(r"neo4j-(\d+)\.(\d+)\.(\d+)\.jar", jar.name)) and jar.is_file()
+    ]
+    return versions[0] if len(versions) == 1 else None
 
 
-def _homebrew() -> tuple[Path, Path] | None:
-    """Homebrew's neo4j formula and the Java 21 it runs on (Apple Silicon, then Intel)."""
-    for prefix in (Path("/opt/homebrew"), Path("/usr/local")):
+def _homebrew(prefixes: tuple[Path, ...]) -> tuple[Path, Path]:
+    for prefix in prefixes:
         neo4j = prefix / "opt/neo4j/libexec"
         java = prefix / "opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"
-        if neo4j.is_dir() and java.is_dir():
-            return neo4j.resolve(), java.resolve()
-    return None
+        if not (neo4j.is_dir() and (java / "bin/java").is_file()):
+            continue
+        version = _neo4j_version(neo4j / "lib")
+        if not version or not NEO4J_VERSION <= version < (2026, 12, 0):
+            raise ValueError(
+                "Private storage requires Homebrew Neo4j 2026.10.2 through 2026.11.x. "
+                "Restore a compatible installation before reopening this book."
+            )
+        return neo4j.resolve(), java.resolve()
+    raise FileNotFoundError(
+        "Run brew install neo4j openjdk@21 for private storage or choose an external database."
+    )
 
 
 def programs(runtime: Path) -> tuple[Path, Path]:
     neo4j = runtime / "neo4j/usr/share/neo4j"
     java = runtime / "java"
-    homebrew = None
     if not runtime.exists():
+        if sys.platform == "darwin":
+            return _homebrew((Path("/opt/homebrew"), Path("/usr/local")))
         neo4j = Path("/usr/share/neo4j")
         if command := shutil.which("java"):
             java = Path(command).resolve().parent.parent
-        if sys.platform == "darwin" and (homebrew := _homebrew()):
-            neo4j, java = homebrew
-    if homebrew:
-        # Homebrew ships one current release. Accept it when it is at least the tested one.
-        supported = (_neo4j_version(neo4j / "lib") or (0,)) >= NEO4J_VERSION
-    else:
-        supported = (neo4j / "lib/neo4j-2026.10.2.jar").is_file()
-    if not (supported and (java / "bin/java").is_file()):
+    if not ((neo4j / "lib/neo4j-2026.10.2.jar").is_file() and (java / "bin/java").is_file()):
         raise FileNotFoundError(
             "Managed storage needs Neo4j Community 2026.10.2 and Java. Run the standard SAGA installer or choose an external database."
         )

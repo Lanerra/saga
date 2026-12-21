@@ -6,7 +6,7 @@ Try a two-chapter story before committing to a novel. You’ll see how your mode
 
 ## Open the sample plan
 
-[The Dry Atlas](../examples/the-dry-atlas.json) is a complete, editable plan for four scenes. You can read and edit it offline in the [Linux desktop](../../README.md#install-the-linux-desktop).
+[The Dry Atlas](../examples/the-dry-atlas.json) is a complete, editable plan for four scenes. You can read and edit it offline on [Linux](../../README.md#install-the-linux-desktop) or [macOS](../../README.md#run-the-macos-desktop).
 
 1. Open the sample link and download the raw JSON. Make a **new, empty folder** in a permanent location, such as `Documents/Dry Atlas`.
 2. Put the downloaded file there and rename it `book.json`. Keep the original example separate so you can start again.

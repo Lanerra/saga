@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QLineEdit, QTabWidget, QTextBrowser, QVBoxLayout, 
 from ..memory import Passage, changes, focus_names, manuscript_context
 from ..story import Book, Chapter, Proposal, Review, SceneChapter, literal_findings, paragraphs
 from .books import ChapterText, Story
+from .theme import SERIF
 from .widgets import button, choice, panel, row
 
 
@@ -141,7 +142,7 @@ def document() -> QTextBrowser:
     view.setOpenLinks(False)
     view.document().setDocumentMargin(21)
     view.document().setDefaultStyleSheet(
-        "p {line-height: 140%;} h2 {font-family: 'Liberation Serif'; font-size:24px;}"
+        f"p {{line-height: 140%;}} h2 {{font-family: '{SERIF}'; font-size:24px;}}"
     )
     return view
 
@@ -235,7 +236,7 @@ class Reader(QWidget):
                 body.append('<p align="center">⁕ &nbsp; ⁕ &nbsp; ⁕</p>')
             for index, line in enumerate(paragraphs(prose), 1):
                 body.append(
-                    f"""<p style="font-family:'Liberation Serif';font-size:20px;line-height:155%"><a name="line{scene}-{index}"></a>{text(line)}</p>"""
+                    f"""<p style="font-family:'{SERIF}';font-size:20px;line-height:155%"><a name="line{scene}-{index}"></a>{text(line)}</p>"""
                 )
         self.manuscript.setHtml("".join(body))
         self.review.setHtml(render_review(self.story, current))

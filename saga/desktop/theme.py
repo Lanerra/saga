@@ -1,11 +1,13 @@
 """Application colors and type."""
 
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QColor, QFont, QIcon, QPalette
 from PySide6.QtWidgets import QApplication, QLabel
 
+SERIF = "Georgia" if sys.platform == "darwin" else "Liberation Serif"
 ICON = Path(__file__).with_name("saga.svg")
 
 
@@ -19,7 +21,7 @@ def illustration(view: QLabel, width: int) -> None:
 def apply_theme(app: QApplication, dark: bool) -> None:
     app.setStyle("Fusion")
     app.setWindowIcon(QIcon(str(ICON)))
-    app.setFont(QFont("Lato", 11))
+    app.setFont(QFont("Helvetica Neue" if sys.platform == "darwin" else "Lato", 11))
     paper, base, ink, muted, line, surface, accent, warning = (
         ("#1a2626", "#202f2f", "#f7f2e7", "#b1c0bc", "#3a504f", "#293c3b", "#9ed8bb", "#ffa986")
         if dark
@@ -57,14 +59,14 @@ def apply_theme(app: QApplication, dark: bool) -> None:
     QWidget {{ font-size:15px; color:{ink}; }}
     QScrollArea, QTextBrowser, QListWidget {{ border:none; }}
     QLabel {{ background:transparent; }}
-    QLabel#heading {{ font-family:"Liberation Serif"; font-size:31px; font-weight:600; }}
+    QLabel#heading {{ font-family:"{SERIF}"; font-size:31px; font-weight:600; }}
     QLabel#subheading {{ font-size:17px; font-weight:650; }}
     QLabel#muted,QLabel#message {{ color:{muted}; font-size:14px; }}
     QLabel#error {{ color:{warning}; }}
     QLabel#tag {{ color:{accent}; font-size:12px; font-weight:700; letter-spacing:1px; }}
     QWidget#sidebar {{ background:#163532; }}
     #sidebar QLabel {{ color:#f9f5e7; }}
-    #sidebar QLabel#wordmark {{font-family:"Liberation Serif"; font-size:29px; font-weight:600; letter-spacing:3px;}}
+    #sidebar QLabel#wordmark {{font-family:"{SERIF}"; font-size:29px; font-weight:600; letter-spacing:3px;}}
     #sidebar QLabel#kicker {{ color:#e9c28b; font-size:12px; font-weight:700; letter-spacing:1px; }}
     #sidebar QLabel#aside {{ color:#d5e5da; font-size:16px; }}
     #sidebar QPushButton {{ color:#e0ede5; border:none; background:transparent; text-align:left; padding:9px 12px; }}

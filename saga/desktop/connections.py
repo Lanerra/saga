@@ -5,7 +5,7 @@ from typing import Literal
 import httpx
 from pydantic import SecretStr
 
-from ..config.settings import Services, openai_compatible
+from ..config.settings import EmbeddingProtocol, Services, openai_compatible
 from ..content import decode
 from ..model import Embedding, Envelope, Model, embedding_request, embedding_vectors
 from ..story import Name, Record, check_embedding
@@ -32,17 +32,23 @@ class Readiness(Record):
 
 
 async def available(
-    client: httpx.AsyncClient, url: str, key: SecretStr, *, embeddings: bool = False
+    client: httpx.AsyncClient,
+    url: str,
+    key: SecretStr,
+    *,
+    embeddings: bool = False,
+    protocol: EmbeddingProtocol = "auto",
 ) -> list[str]:
     base = Services(model="discovery", text_url=url).text_url
     headers = {"Authorization": f"Bearer {key.get_secret_value()}"} if key else {}
+    ollama = embeddings and not openai_compatible(base, protocol)
     response = await client.get(
-        base + ("/api/tags" if embeddings and not openai_compatible(base) else "/models"),
+        base + ("/api/tags" if ollama else "/models"),
         headers=headers,
         timeout=12,
     )
     response.raise_for_status()
-    if embeddings and not openai_compatible(base):
+    if ollama:
         return [item.name for item in decode(OllamaCatalog, response.content).models]
     return [item.id for item in decode(ChatCatalog, response.content).data]
 
@@ -57,10 +63,16 @@ async def check_writer(client: httpx.AsyncClient, writer: Services) -> Services:
 
 
 async def check_embeddings(
-    client: httpx.AsyncClient, writer: Services, url: str, name: str, key: SecretStr
+    client: httpx.AsyncClient,
+    writer: Services,
+    url: str,
+    name: str,
+    key: SecretStr,
+    *,
+    protocol: EmbeddingProtocol = "auto",
 ) -> Services:
     base = Services(model=name, text_url=url).text_url
-    openai = openai_compatible(base)
+    openai = openai_compatible(base, protocol)
     if openai:
         endpoint, payload = embedding_request(base, name, ["A quiet harbor."], openai=True)
     else:
@@ -81,6 +93,7 @@ async def check_embeddings(
         {
             **writer.model_dump(),
             "embedding_url": base,
+            "embedding_protocol": protocol,
             "embedding_model": name,
             "embedding_key": key,
             "dimensions": len(vector),

@@ -30,6 +30,11 @@ def main() -> None:
     from .window import Window
 
     app = QApplication(["saga-desktop"])
+    if app.primaryScreen() is None:
+        raise SystemExit(
+            "SAGA desktop needs a graphical session. Start it from a signed-in desktop "
+            "or use saga --help for CLI commands."
+        )
     app.setApplicationName("SAGA")
     app.setDesktopFileName("io.github.Lanerra.SAGA")
     shelf = Shelf.local()

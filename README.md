@@ -7,6 +7,8 @@ different ending, or export the finished story as Markdown.
 
 **[SAGA 2.0 author’s guide](docs/README.md)** · [Desktop](docs/desktop/README.md) · [Command line](docs/cli/README.md) · [Try a sample story](docs/desktop/first-story.md#open-the-sample-plan)
 
+[Linux installation](#install-the-linux-desktop) · [macOS installation](#run-the-macos-desktop)
+
 ## Install the Linux desktop
 
 Have a writing model running in **Ollama, LM Studio, llama.cpp** or another
@@ -54,6 +56,31 @@ skip installing Java and Neo4j if you will supply a dedicated database
 for each book. Run `bash install.sh --help` for all options.
 
 </details>
+
+## Run the macOS desktop
+
+Use a local APFS volume and a signed-in Mac desktop. With [Homebrew](https://brew.sh)
+installed, run these commands in Terminal. If you already have a checkout,
+open its folder and start at the `brew install` step.
+
+```bash
+git clone https://github.com/Lanerra/saga.git
+cd saga
+brew install uv neo4j openjdk@21
+uv sync --locked --python 3.12 --extra desktop
+./start-mac.sh
+```
+
+Run `./start-mac.sh` from this folder next time. SAGA starts a private graph
+for each book on demand. Leave the Homebrew Neo4j service stopped for this
+setup. Managed storage supports Neo4j **2026.10.2 through 2026.11.x**.
+Check `brew list --versions neo4j` before upgrading. If Homebrew offers a
+newer release, use **Work offline** or [configure a dedicated external
+database](docs/desktop/setup.md#choose-story-memory) for a new book.
+Keep existing books with their original storage.
+
+For a terminal-only or SSH session, use the [CLI setup guide](docs/cli/setup.md).
+The Bash installer is for Linux.
 
 ## Write your first story
 
@@ -115,9 +142,12 @@ timeout in seconds for unattended writing.
 - **Settings** changes defaults. Approved books keep their model names,
   addresses and database. With matching connections you can update keys,
   temperatures, timeouts and output limits.
-- To update, close SAGA and rerun the latest installer. To remove the
+- **On Linux**, close SAGA and rerun the latest installer. To remove the
   app, run `bash saga-install.sh --uninstall` using the downloaded script.
   Both operations preserve books, graphs and preferences.
+- **On macOS**, close SAGA, run `git pull --ff-only` in your checkout, and
+  repeat the `uv sync` step above. To uninstall, remove only the checkout
+  after checking it for personal files. Keep the data and settings below.
 
 ### Where your work goes
 
@@ -168,12 +198,15 @@ explicitly disposable empty loopback database. It leaves synthetic data
 there. Use `uv run pytest saga_tests --disposable-neo4j=/absolute/path/to/test/saga.env`
 only with a fresh test database. To exercise the managed runtime, use
 `uv run pytest saga_tests --managed-runtime="$HOME/.local/share/saga/app/current/runtime"`.
-It creates its own temporary stores.
-Run `uv run pytest saga_tests/test_installer.py --live-installer` to download
+It creates its own temporary stores. On a Mac with the supported Homebrew
+dependencies, pass `--managed-runtime="$PWD/.venv/nonexistent-runtime"`
+with an absent path to exercise Homebrew discovery. The five tests that
+run the Linux installer are skipped on macOS.
+On Linux, run `uv run pytest saga_tests/test_installer.py --live-installer` to download
 dependencies and test installation, replacement and removal under a temporary home.
 
 For desktop development use `uv run --extra desktop saga desktop`.
-After changing shipped sources, README or packaging, review the new
+On Linux, after changing shipped sources, README or packaging, review the new
 digest from `bash install.sh --check-source .`, update `source_sum` in
 the installer, then run the check again. Test the release locally with
 `bash install.sh --source . --no-launch` before publishing.

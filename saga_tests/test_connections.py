@@ -178,3 +178,70 @@ def test_managed_profile_uses_new_limits_and_keys_only_for_matching_endpoints(
     other = shelf.bound(path, saved.services.binding)
     assert other.services.text_url == original.text_url
     assert other.services.api_key != SecretStr("other")
+
+
+async def test_legacy_proxy_preserves_approved_routes_and_profile(tmp_path: Path) -> None:
+    from saga.config.settings import Settings
+    from saga.desktop.connections import available, check_embeddings
+    from saga.desktop.profiles import Shelf
+    from saga.model import Model
+
+    url = "https://proxy.test/ollama/v1"
+    # The binding of this exact configuration in the Ollama-only release.
+    binding = "e26da2da3173b6e8d53bfbf5701c44b2704a91354dcccee0db4ff8e8c11cb6dc"
+    Path("saga.env").write_text(
+        f"SAGA_MODEL=writer\nSAGA_EMBEDDING_URL={url}\nSAGA_EMBEDDING_MODEL=example\nSAGA_DIMENSIONS=2\n"
+    )
+    automatic = Settings()
+    assert automatic.openai_embeddings and automatic.binding != binding
+    original = automatic.for_book(binding)
+    assert original and not original.openai_embeddings and original.binding == binding
+    assert Settings(embedding_protocol="openai").for_book(binding) is None
+    assert Settings(embedding_model="different").for_book(binding) is None
+    assert original.for_book(automatic.binding) is None
+
+    shelf = Shelf(tmp_path / "data", tmp_path / "prefs")
+    shelf.config.mkdir()
+    data = {
+        "services": {
+            "model": "writer",
+            "embedding_url": url,
+            "embedding_model": "example",
+            "dimensions": 2,
+        }
+    }
+    path = shelf.new_path()
+    dest = shelf.profile_path(path)
+    dest.parent.mkdir()
+    dest.write_text(json.dumps(data))
+    (shelf.config / "settings.json").write_text(json.dumps(data))
+    defaults = shelf.defaults()
+    assert defaults and defaults.embedding_protocol == "ollama"
+    shelf.save(automatic)
+    pinned = shelf.bound(path, binding).services
+    assert pinned.binding == binding and not pinned.openai_embeddings
+
+    paths = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        paths.append(request.url.path)
+        if request.url.path == "/ollama/v1/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "example"}]})
+        if request.url.path == "/ollama/v1/api/embeddings":
+            return httpx.Response(200, json={"embedding": [1.0, 0.0]})
+        assert request.url.path == "/ollama/v1/api/embed"
+        return httpx.Response(200, json={"embeddings": [[1.0, 0.0], [0.0, 1.0]]})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as client:
+        key = SecretStr("")
+        assert await available(client, url, key, embeddings=True, protocol="ollama") == ["example"]
+        checked = await check_embeddings(
+            client, Services(model="writer"), url, "example", key, protocol="ollama"
+        )
+        assert checked.binding == binding
+        assert await Model(original, client).embed("test") == [1.0, 0.0]
+        assert await Model(pinned, client).embed_passages(["a", "b"]) == [[1.0, 0.0], [0.0, 1.0]]
+    assert paths == [
+        "/ollama/v1/api/tags",
+        *["/ollama/v1/api/embeddings", "/ollama/v1/api/embed"] * 2,
+    ]

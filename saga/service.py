@@ -99,7 +99,8 @@ async def write(
             )
             approve(files, project)
         with open_library(files, writable=True) as library:
-            if library.project.services != settings.binding:
+            approved = settings.for_book(library.project.services)
+            if approved is None:
                 raise ValueError("Restore this project's approved models and database settings")
             if (
                 not from_candidate
@@ -108,7 +109,7 @@ async def write(
             ):
                 raise ValueError("This draft changed. Reopen the book to continue.")
             graph = Neo4jGraph(driver, settings.neo4j_database, library.project)
-            writer = Writer(library, model, graph, progress)
+            writer = Writer(library, Model(approved, model.client), graph, progress)
             await writer.generate(
                 limit or len(library.project.book.outline.chapters), command=action, note=note
             )
@@ -121,8 +122,8 @@ async def search(
         hits = find_phrase(files, library.accepted, query)
         if hits or not library.accepted or not library.project.dimensions:
             return hits
-        configured = settings()
-        if library.project.services != configured.binding:
+        configured = settings().for_book(library.project.services)
+        if configured is None:
             raise ValueError("Restore this project's approved models and database settings")
         async with httpx.AsyncClient(trust_env=False, timeout=None) as client:
             return await recall(files, library.accepted, query, Model(configured, client))

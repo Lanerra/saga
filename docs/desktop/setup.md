@@ -2,7 +2,7 @@
 
 [Desktop guide](README.md) · [First story](first-story.md) · [Connection problems](troubleshooting.md#model-requests)
 
-[Install the Linux desktop](../../README.md#install-the-linux-desktop) and start a writing model on your chosen server. The installer supplies the app and, by default, private graph storage. You supply the model. You can choose **Work offline** to [explore the sample](first-story.md#open-the-sample-plan) first.
+Set up SAGA on [Linux](../../README.md#install-the-linux-desktop) or [macOS](../../README.md#run-the-macos-desktop) and start a writing model on your chosen server. On a Mac, launch `./start-mac.sh` from Terminal while signed in to the graphical desktop. You can choose **Work offline** to [explore the sample](first-story.md#open-the-sample-plan) first.
 
 ## Connect the writer
 
@@ -31,6 +31,8 @@ Your story goes to the model services you choose. Use local services to keep the
 **For a first book**, leave both optional checkboxes clear. SAGA manages a private Neo4j graph for each book. Character tracking and phrase search work without an embedding model.
 
 **For search by meaning**, select **Enable embeddings** before approving the book. For Ollama, enter its base address, such as `http://127.0.0.1:11434`, without `/v1` or `/api`. For an OpenAI-compatible server, enter its base address ending in `/v1`, and its API key if it needs one. Select an embedding model such as `qwen3-embedding:0.6b` if available. SAGA tests individual and batch requests and measures the vector size. Keep the service available when writing that book. See [how searches work](memory.md#search-for-a-passage).
+
+Leave **Protocol** on **Automatic** for the addresses above. If a proxy uses a different path, select **Ollama** or **OpenAI-compatible** before clicking **Find models**. Existing books keep their approved protocol.
 
 ![Embedding settings on the story memory page](images/embeddings.png)
 

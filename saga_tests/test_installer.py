@@ -3,12 +3,14 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).parents[1]
 INSTALLER = ROOT / "install.sh"
+linux_installer = pytest.mark.skipif(sys.platform != "linux", reason="Linux installer only")
 
 
 def install(home: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
@@ -30,6 +32,7 @@ def test_public_installer_and_source_use_the_release_branch() -> None:
     assert set(archives) == {"https://codeload.github.com/Lanerra/saga/tar.gz/refs/heads/master"}
 
 
+@linux_installer
 def test_release_installer_matches_source_and_rejects_modified_packages(tmp_path: Path) -> None:
     checked = install(tmp_path, "--check-source", str(ROOT))
     assert checked.returncode == 0, checked.stderr
@@ -44,6 +47,7 @@ def test_release_installer_matches_source_and_rejects_modified_packages(tmp_path
     assert not (tmp_path / ".local").exists()
 
 
+@linux_installer
 def test_installer_never_replaces_a_foreign_launcher(tmp_path: Path) -> None:
     path = tmp_path / ".local/bin/saga-desktop"
     path.parent.mkdir(parents=True)
@@ -53,6 +57,7 @@ def test_installer_never_replaces_a_foreign_launcher(tmp_path: Path) -> None:
     assert path.read_text() == "existing app"
 
 
+@linux_installer
 @pytest.mark.parametrize("busy", [True, False])
 def test_uninstall_preserves_the_library_and_unrelated_files(tmp_path: Path, busy: bool) -> None:
     home = tmp_path / "new author"
@@ -79,6 +84,7 @@ def test_uninstall_preserves_the_library_and_unrelated_files(tmp_path: Path, bus
     assert marker.exists()
 
 
+@linux_installer
 def test_install_upgrade_and_uninstall_from_clean_home(
     tmp_path: Path, pytestconfig: pytest.Config
 ) -> None:
@@ -112,3 +118,20 @@ def test_install_upgrade_and_uninstall_from_clean_home(
     assert removed.returncode == 0, removed.stderr
     assert not any(path.is_symlink() or path.exists() for path in (current, entry, launcher))
     assert all(file.read_bytes() == b"keep" for file in files)
+
+
+def test_mac_launcher_from_checkout_with_spaces(tmp_path: Path) -> None:
+    if sys.platform == "darwin":
+        rejected = install(tmp_path, "--no-launch")
+        assert rejected.returncode == 1 and "start-mac.sh" in rejected.stderr
+        assert not (tmp_path / ".local").exists()
+    checkout = tmp_path / "SAGA checkout"
+    checkout.mkdir()
+    launcher = shutil.copy2(ROOT / "start-mac.sh", checkout)
+    missing = subprocess.run([launcher], capture_output=True, text=True)
+    assert missing.returncode == 1 and "uv sync --locked" in missing.stderr
+    command = checkout / ".venv/bin/saga-desktop"
+    command.parent.mkdir(parents=True)
+    command.write_text("#!/bin/sh\npwd\n")
+    command.chmod(0o700)
+    assert subprocess.check_output([launcher], text=True).strip() == str(checkout)

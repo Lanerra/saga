@@ -87,3 +87,32 @@ def test_managed_database_switch_restart_and_persistence(
                 probe.connect_ex(("127.0.0.1", int(str(profile.services.neo4j_uri).split(":")[-1])))
                 != 0
             )
+
+
+def test_homebrew_requires_a_single_supported_release(tmp_path: Path) -> None:
+    from saga.desktop.managed import _homebrew
+
+    roots = (tmp_path / "missing", tmp_path)
+    neo4j = tmp_path / "opt/neo4j/libexec"
+    java = tmp_path / "opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"
+    (neo4j / "lib").mkdir(parents=True)
+    with pytest.raises(FileNotFoundError, match="brew install"):
+        _homebrew(roots)
+    (java / "bin").mkdir(parents=True)
+    (java / "bin/java").touch()
+    (neo4j / "lib/neo4j-kernel-2026.11.0.jar").touch()
+    for version in ("2026.10.1", "2026.12.0", "2099.1.0"):
+        jar = neo4j / f"lib/neo4j-{version}.jar"
+        jar.touch()
+        with pytest.raises(ValueError, match="Homebrew Neo4j"):
+            _homebrew(roots)
+        jar.unlink()
+    for version in ("2026.10.2", "2026.11.0", "2026.11.1"):
+        jar = neo4j / f"lib/neo4j-{version}.jar"
+        jar.touch()
+        assert _homebrew(roots) == (neo4j, java)
+        jar.unlink()
+    for version in ("2026.10.2", "2026.11.0"):
+        (neo4j / f"lib/neo4j-{version}.jar").touch()
+    with pytest.raises(ValueError, match="Homebrew Neo4j"):
+        _homebrew(roots)

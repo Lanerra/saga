@@ -4,10 +4,10 @@
 
 ## Get the command
 
-The Linux installer provides `~/.local/bin/saga`. If your shell cannot find `saga`, use that full path or add `~/.local/bin` to your PATH. For a source checkout, use Linux, Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root run the following.
+The Linux installer provides `~/.local/bin/saga`. If your shell cannot find `saga`, use that full path or add `~/.local/bin` to your PATH. On Linux or macOS, you can also run the CLI from a source checkout using [uv](https://docs.astral.sh/uv/). On a Mac, install uv with `brew install uv` and keep projects on a local APFS volume. No graphical session is required. From the repository root run the following.
 
 ```bash
-uv sync --locked --no-dev
+uv sync --locked --python 3.12 --no-dev
 source .venv/bin/activate
 saga --help
 ```
@@ -44,7 +44,11 @@ SAGA_EMBEDDING_MODEL=qwen3-embedding:0.6b
 SAGA_DIMENSIONS=1024
 ```
 
-For Ollama, use the server root without an API path. For an OpenAI-compatible server, use its base address ending in `/v1`. Set `SAGA_EMBEDDING_KEY` if required. After approval, keep the same model names, addresses, database and embedding dimensions. Keys, temperatures and limits can change.
+For Ollama, use the server root. For an OpenAI-compatible server, use its base address ending in `/v1`. Set `SAGA_EMBEDDING_KEY` if required.
+
+`SAGA_EMBEDDING_PROTOCOL` defaults to `auto`. It selects OpenAI-compatible requests for addresses ending in `/v1` and Ollama otherwise. For a custom proxy, set `ollama` or `openai` explicitly before approval. For example, use `SAGA_EMBEDDING_PROTOCOL=ollama` if your Ollama proxy address ends in `/v1`.
+
+Automatic mode preserves an existing book’s approved Ollama connection. Keep the same protocol, model names, addresses, database and embedding dimensions after approval. Keys, temperatures and limits can change.
 
 ## Generation controls
 

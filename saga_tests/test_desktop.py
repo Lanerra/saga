@@ -534,3 +534,24 @@ def test_retry_changes_writer_without_sharing_the_old_conversation(application: 
     editor.use_writer(second)
     assert editor.chat is None and editor.settings == second
     assert editor.value().premise == "Here is my idea."
+
+
+def test_setup_shows_saved_embedding_protocol(application: object, tmp_path: Path) -> None:
+    from saga.config.settings import Services
+    from saga.desktop.profiles import Shelf
+    from saga.desktop.setup import Setup
+
+    shelf = Shelf(tmp_path / "data", tmp_path / "config")
+    shelf.save(
+        Services(
+            model="writer",
+            embedding_url="http://proxy/v1",
+            embedding_model="example",
+            embedding_protocol="ollama",
+            dimensions=2,
+        )
+    )
+    setup = Setup(shelf)
+    assert setup.semantic.isChecked()
+    assert setup.embedding.protocol.currentText() == "Ollama"
+    setup.reject()

@@ -1,7 +1,7 @@
 """Explicit settings for one invocation. Importing this module performs no I/O."""
 
 import json
-from typing import Self
+from typing import Literal, Self
 from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator, model_validator
@@ -9,11 +9,14 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from ..story import Name, checksum
 
+EmbeddingProtocol = Literal["auto", "ollama", "openai"]
 
-def openai_compatible(url: str | None) -> bool:
-    """Ollama takes its base address. An OpenAI-compatible server takes one ending in /v1."""
+
+def openai_compatible(url: str | None, protocol: EmbeddingProtocol = "auto") -> bool:
     if not url:
         return False
+    if protocol != "auto":
+        return protocol == "openai"
     return urlsplit(url).path.rstrip("/").endswith("/v1")
 
 
@@ -38,6 +41,7 @@ class Services(BaseModel):
     neo4j_password: SecretStr = SecretStr("")
     neo4j_database: Name = "neo4j"
     embedding_url: str | None = None
+    embedding_protocol: EmbeddingProtocol = "auto"
     embedding_model: Name | None = None
     embedding_key: SecretStr = SecretStr("")
     dimensions: int = Field(default=0, ge=0, le=4096)
@@ -68,8 +72,7 @@ class Services(BaseModel):
 
     @property
     def openai_embeddings(self) -> bool:
-        """An address ending in /v1 selects the OpenAI-compatible embeddings API."""
-        return openai_compatible(self.embedding_url)
+        return openai_compatible(self.embedding_url, self.embedding_protocol)
 
     @property
     def embedding_timeout_seconds(self) -> float:
@@ -87,7 +90,20 @@ class Services(BaseModel):
             self.embedding_model,
             self.dimensions,
         ]
+        # Preserve the original identity for every Ollama book, including proxied URLs.
+        if self.openai_embeddings:
+            endpoints.append("openai")
         return checksum(json.dumps(endpoints).encode())
+
+    def for_book(self, binding: str) -> Self | None:
+        """Resolve an automatic choice against the approved identity before sending text."""
+        if self.binding == binding:
+            return self
+        if self.embedding_protocol == "auto" and self.openai_embeddings:
+            ollama = self.model_copy(update={"embedding_protocol": "ollama"})
+            if ollama.binding == binding:
+                return ollama
+        return None
 
 
 class Settings(BaseSettings, Services):

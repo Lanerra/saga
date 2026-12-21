@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..config.settings import Services
+from ..config.settings import EmbeddingProtocol, Services
 from ..service import graph_driver
 from .connections import available, check_embeddings, check_writer
 from .jobs import Activity, Progress
@@ -28,6 +28,12 @@ PROVIDERS = {
     "LM Studio": "http://127.0.0.1:1234/v1",
     "llama.cpp": "http://127.0.0.1:8080/v1",
     "Custom OpenAI-compatible": "",
+}
+
+PROTOCOLS: dict[str, EmbeddingProtocol] = {
+    "Automatic": "auto",
+    "Ollama": "ollama",
+    "OpenAI-compatible": "openai",
 }
 
 
@@ -63,6 +69,9 @@ class Endpoint(QWidget):
         self.setLayout(layout)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addRow("Embedding address" if embeddings else "Server address", self.url)
+        if embeddings:
+            self.protocol = choice(list(PROTOCOLS))
+            layout.addRow("Protocol", self.protocol)
         layout.addRow("API key", self.key)
         models = row(self.models, button("Find models", self.fetch))
         models.setStretch(0, 1)
@@ -76,11 +85,14 @@ class Endpoint(QWidget):
     def fetch(self) -> None:
         url = self.url.text().strip()
         key = SecretStr(self.key.text())
+        protocol = PROTOCOLS[self.protocol.currentText()] if self.embeddings else "auto"
 
         async def request(progress: Progress) -> list[str]:
             progress("Looking for models…")
             async with httpx.AsyncClient(trust_env=False) as client:
-                return await available(client, url, key, embeddings=self.embeddings)
+                return await available(
+                    client, url, key, embeddings=self.embeddings, protocol=protocol
+                )
 
         self.setup.activity.start(request, self.loaded)
 
@@ -232,6 +244,9 @@ class Setup(QDialog):
             current.embedding_key,
             embeddings=True,
         )
+        self.embedding.protocol.setCurrentIndex(
+            list(PROTOCOLS.values()).index(current.embedding_protocol)
+        )
         fields.addWidget(self.embedding)
         self.embedding.hide()
         self.semantic.toggled.connect(self.embedding.setVisible)
@@ -357,6 +372,7 @@ class Setup(QDialog):
         url = self.embedding.url.text().strip()
         model = self.embedding.models.currentText().strip()
         key = SecretStr(self.embedding.key.text())
+        protocol = PROTOCOLS[self.embedding.protocol.currentText()]
 
         async def check(progress: Progress) -> Services:
             settings = writer
@@ -372,7 +388,9 @@ class Setup(QDialog):
             if semantic:
                 progress("Checking embeddings and measuring vector size…")
                 async with httpx.AsyncClient(trust_env=False, timeout=None) as client:
-                    settings = await check_embeddings(client, settings, url, model, key)
+                    settings = await check_embeddings(
+                        client, settings, url, model, key, protocol=protocol
+                    )
             return settings
 
         self.activity.start(check, self.finish)

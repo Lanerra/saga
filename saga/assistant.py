@@ -69,7 +69,8 @@ def revised(form: Form, changes: list[Change]) -> Form:
 
 async def passages(files: ContentManager, model: Model, question: str) -> tuple[str, list[Passage]]:
     with files.lock(), open_library(files) as library:
-        if library.project.services != model.settings.binding:
+        approved = model.settings.for_book(library.project.services)
+        if approved is None:
             raise ValueError("Restore this book’s approved connections before asking about it.")
         history = list(library.accepted)
         title = library.project.book.outline.title
@@ -77,7 +78,7 @@ async def passages(files: ContentManager, model: Model, question: str) -> tuple[
     hits = find_phrase(files, history, question)
     if not hits and history:
         if model.settings.dimensions:
-            hits = await recall(files, history, question, model)
+            hits = await recall(files, history, question, Model(approved, model.client))
         elif names:
             hits = find_phrase(files, history, names[0])
     return title, hits

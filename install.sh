@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 
-source_sum=9b11dcb8a3a9243a9fa3ea83c25184d6dbeb78e6fb55eeee9e7c2f0f4a3b7cfd
+source_sum=15e1f121045975b603942ed586220bbd41cf5561461d7eb0476969fbd64f00b3
 
 usage() {
     cat <<'HELP'
@@ -49,7 +49,6 @@ download() {
 }
 
 platform() {
-    [[ $(uname -s) == Linux ]] || fail "This installer supports Linux."
     case $(uname -m) in
         x86_64)
             java_arch=x64
@@ -173,6 +172,7 @@ cleanup() {
 }
 
 main() {
+    [[ $(uname -s) == Linux ]] || fail "This installer supports Linux. On macOS, see start-mac.sh in the SAGA checkout."
     local launch=1 uninstall=0 managed=1 source_path='' old='' name
     while (( $# )); do
         case $1 in

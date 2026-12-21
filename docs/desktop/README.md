@@ -1,6 +1,6 @@
 # Desktop guide
 
-[All guides](../README.md) · [Install SAGA](../../README.md#install-the-linux-desktop) · [Open a sample offline](first-story.md#open-the-sample-plan)
+[All guides](../README.md) · [Linux](../../README.md#install-the-linux-desktop) · [macOS](../../README.md#run-the-macos-desktop) · [Open a sample offline](first-story.md#open-the-sample-plan)
 
 Start with [Settings](setup.md), then [write your first story](first-story.md). Already have a book open? Look at the actions below the reading pane.
 
