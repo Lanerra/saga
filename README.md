@@ -5,6 +5,8 @@ model. Start with a premise, shape the plan and review one chapter at a time.
 Follow a character back to the paragraph where something changed, try a
 different ending, or export the finished story as Markdown.
 
+**[SAGA 2.0 author’s guide](docs/README.md)** · [Desktop](docs/desktop/README.md) · [Command line](docs/cli/README.md) · [Try a sample story](docs/desktop/first-story.md#open-the-sample-plan)
+
 ## Install the Linux desktop
 
 Have a writing model running in **Ollama, LM Studio, llama.cpp** or another
@@ -54,6 +56,9 @@ for each book. Run `bash install.sh --help` for all options.
 </details>
 
 ## Write your first story
+
+Follow [The Dry Atlas walkthrough](docs/desktop/first-story.md) for a two-chapter
+example, including [screenshots of the plan editor](docs/desktop/planning.md).
 
 1. **Connect a writing model.** Choose a provider and check the server
    address. Select **Find models** or enter a model name, then choose
@@ -132,230 +137,12 @@ settings and database. Keep that environment to work on 1.x stories. SAGA
 
 ## Command line
 
-The optional CLI uses the same authoring code. Run `saga --help` for
-commands or `saga desktop` to open the library. You can use `status` and
-`export` on desktop books offline. For CLI-managed writing, supply your
-own service settings and dedicated Neo4j database.
+The [command-line guide](docs/cli/README.md) covers the same story workflow
+with terminal commands and editable JSON. Start with the
+[offline sample](docs/cli/README.md#try-the-example-offline) or
+[configure your services](docs/cli/setup.md) to write a new book.
 
-<details>
-<summary>CLI setup, authoring, recovery and examples</summary>
-
-### Set up the services
-
-Use Linux, Python 3.12, [uv](https://docs.astral.sh/uv/), an OpenAI-compatible
-chat endpoint with JSON Schema output and a **dedicated, empty Neo4j database
-for each book**. The graph tests use Neo4j 2026.10.2.
-
-From the root of the cloned repository, run these commands.
-
-```bash
-uv sync --locked --no-dev
-cp -n saga.env.example saga.env
-chmod 600 saga.env
-source .venv/bin/activate
-saga --help
-```
-
-The examples use `saga` in the activated environment. The desktop installer
-also supplies this command at `~/.local/bin/saga`.
-
-Edit your private copy of [saga.env.example](saga.env.example). Set the
-served model name, chat base URL, direct Bolt address, database and credentials.
-SAGA reads `saga.env` in the working directory. Environment variables with
-the `SAGA_` prefix take precedence. Story text goes to the selected model
-services. Use local endpoints to keep it on your machine.
-
-For existing `saga.env` files, set `SAGA_MAX_TOKENS=65536` and
-`SAGA_TIMEOUT_SECONDS=0` to use the new defaults. Zero disables the
-writing deadline. Press Ctrl+C to interrupt a stalled request. A positive
-value sets a deadline in seconds per model request. Connections and
-embeddings still have time limits when the writing deadline is off.
-`SAGA_MAX_REQUEST_BYTES` limits the input, including the JSON schema.
-
-For semantic recall, enable all three settings before approval. Use the
-Ollama base address without an API path. Leave them unset for graph and
-name retrieval alone.
-
-```dotenv
-SAGA_EMBEDDING_URL=http://127.0.0.1:11434
-SAGA_EMBEDDING_MODEL=qwen3-embedding:0.6b
-SAGA_DIMENSIONS=1024
-```
-
-Approval binds a book to its models, endpoint addresses and graph. Keep using
-those settings when you resume. You can rotate credentials and change
-temperatures. `SAGA_PLANNING_TEMPERATURE` defaults to 0.3 for the plan,
-`SAGA_PROSE_TEMPERATURE` to 0.8 for writing and revisions, and
-`SAGA_REVIEW_TEMPERATURE` to 0.3 for review and indexing. Lower temperatures
-can reduce variation. A model can still miss an action or cite the wrong line.
-
-### Plan and preview
-
-Choose a path that does not exist yet. SAGA will create it. Use `-` for a premise from standard input.
-
-```bash
-saga bootstrap -p projects/tide --chapters 2 --scenes 2 --words 1600 "A mapmaker loses the ocean"
-saga status -p projects/tide
-```
-
-Open `projects/tide/book.json`. Check the premise, voice, character names and
-places. List only permitted narrators in `viewpoints`. In each chapter, edit
-the `scenes` in order. This is the plan the writer will use. Give each scene
-one starting situation, an action with a named actor, and a precise last
-event or image. For example, a scene in a plan containing Elara and a harbor
-could read as follows.
-
-```json
-{
-  "viewpoint": "Elara",
-  "place": "harbor",
-  "start": "The chart is blank where the headland should be.",
-  "action": "Elara compares the northern headland with her survey notes.",
-  "turn": "She puts the pencil away and looks out to sea.",
-  "phrases_in_order": []
-}
-```
-
-Use exact catalog names for `viewpoint` and `place`. If a proposed catalog
-has duplicate names or an invalid reference, correct the saved candidate
-and recheck with `status`. A malformed model reply can fail before a
-candidate is saved. Approval rejects invalid plans.
-
-Use `phrases_in_order` for exact wording that must appear in this scene.
-For example, `["LOOK BELOW", "floorboard"]` requires the first occurrence of
-the clue to precede the first occurrence of the discovery. Chapter
-`required_phrases` may appear in any scene. Both checks are case-sensitive.
-Chapter `forbidden_phrases` are checked as case-insensitive substrings in
-every scene. Include quotation marks if they matter. Only the author sets
-these rules.
-
-```bash
-saga generate -p projects/tide --from-candidate --preview
-saga status -p projects/tide --draft --explain
-```
-
-`--from-candidate` approves once. Leave `book.json` intact afterward.
-`--preview` holds the next reviewed chapter before any automatic repair.
-Read the numbered prose, evidence, transitions and earlier passages.
-Check the actor, time, location and ending yourself. A zero evidence value
-means the reviewer could not find the event. A valid paragraph number
-proves only that the paragraph exists.
-
-### Keep, revise or start a scene over
-
-Choose one action for a held draft. The editing examples are alternatives.
-Use the actual scene number and wording from your draft.
-
-```bash
-saga revise -p projects/tide --scene 2 "Keep the conversation but let Elara notice the tide."
-saga revise -p projects/tide --scene 2 --redraft "Stay with Elara at the rail. End on the empty chart."
-saga revise -p projects/tide --scene 2 --replace "blue ink" "black ink"
-```
-
-A normal revision includes the text to edit. `--redraft` sends the
-approved brief and your direction without the rejected scene. Use `-` to
-read either direction from standard input. `--replace` skips the writer
-and changes one unique passage exactly. Every edit preserves the other
-scenes, reviews the whole chapter and pauses. `--explain` shows a diff
-from the previous draft.
-
-```bash
-saga status -p projects/tide --draft --explain
-saga accept -p projects/tide
-saga generate -p projects/tide
-saga export -p projects/tide
-```
-
-`accept` publishes the exact held text. For new books in author mode,
-you can accept a disputed model finding. The decision and findings stay
-in the record. Exact rules cannot be overridden. SAGA also flags repeated
-“I” in apparently unquoted paragraphs when the style explicitly calls for
-third person. This is a limited reading aid. An author can allow an
-intentional exception. After approval, indexing records one event per
-scene and facts with paragraph references. A model can still misinterpret
-a fact. Compare it with the original passage.
-
-### Automatic runs and recovery
-
-For an automatic first run, give `quick` a new path and its own empty graph.
-It proposes and approves the plan, then runs through export unless it hits
-an error or needs a decision.
-
-```bash
-saga quick -p projects/station --chapters 1 --scenes 1 --words 460 "I keep the lost-and-found desk at the railway station. Tonight someone claims the one thing I thought no one would want back. Write a realistic short story in first person, past tense, with a quiet ending."
-```
-
-Without `--preview`, automatic generation continues through the last chapter.
-Use `--limit 1` for one chapter at a time. The word target covers the whole
-book. The writer adjusts later scene budgets by at most 25% to compensate for
-drift. Prose is never cut to meet the target.
-
-In author mode, automatic repairs address exact wording rules only.
-A blocking review concern, missed event or inconsistent transition pauses
-publication. Suggestions alone can remain open. Choose `--strict` at
-creation to attempt repairs for all findings and require a clear review.
-`--revisions` sets the pass limit, one by default. SAGA stops when the
-text stays unchanged or the number of repairs does not decrease.
-
-* If a draft is held, read `status -p PATH --draft --explain`. Use `revise`
-  or `accept`. Repeating `generate` will keep waiting for your decision.
-* After an interruption, run `saga generate -p PATH`. An interrupted
-  manual revision resumes with its saved direction. If indexing failed
-  during `accept` before publication began, repeat `accept`. Use `status`
-  to distinguish a held chapter from a prepared publication.
-* For request errors, check model availability, context length, the output
-  token limit and the request size limit in `saga.env`. Malformed responses
-  fail explicitly. Resume after correcting the cause.
-* Finish a resumed book with `saga export -p PATH`. Edit a separate
-  copy of `exports/novel_full.md`. SAGA refuses to overwrite changed files
-  or substitute drafts for missing chapters.
-
-### Look up a passage or try a different ending
-
-```bash
-saga status -p projects/tide --chapter 2 --explain
-saga status -p projects/tide --character "Elara"
-saga recall -p projects/tide "harbor"
-saga recall -p projects/tide "What was missing from the chart?"
-saga branch -p projects/tide --after 1 --to projects/ebb
-```
-
-Replace Elara with an exact character name from your plan. Status and export work offline.
-`--character` gives the opening description and cited passages in order.
-`--explain` shows the selected memories, earlier ending and supporting
-text. The writer sees up to three selected chapters, including the previous
-one, plus relevant cited passages. Short selected scenes travel intact.
-For longer scenes SAGA keeps nearby text around the strongest paragraph
-match, or the beginning and end if embeddings are off.
-
-`recall` returns up to five original passages with chapter, scene and
-paragraph numbers. It searches accepted prose only. Case-insensitive
-substring matches work offline. If none match and embeddings are enabled,
-it ranks paragraphs from up to eight likely scenes using the approved
-embedding service. This needs matching settings but no running chat service
-or graph. Semantic hits can be unrelated to the question.
-
-A branch copies the approved plan and only the accepted opening into a
-new candidate. Keep `branch.json` and its reference intact. Edit the title,
-word target or future chapters in the new `book.json`. Leave at least one
-chapter to write. New scene-based continuations use the copied opening
-and the branch plan without the original premise's ending. Configure a
-**different empty database**, then use
-`saga generate -p projects/ebb --from-candidate --preview`.
-The copied chapters keep their text and are indexed independently.
-They do not consume `--limit`.
-
-Keep the whole project and its matching graph together. `saga.sqlite`
-contains approval, the publication ledger and LangGraph checkpoints.
-`work/` holds checksum-addressed content. `chapters/` holds accepted
-prose. Pre-release books with `beat` and `requirements` keep their
-original planning, repair and approval rules. They still require missing
-outcomes to be repaired, even for explicit acceptance. Continue with
-`generate` using the same approved services. Older records can lack
-paragraph citations or scene vectors. Do not edit approved plans to
-convert them.
-
-</details>
+[Plan a book](docs/cli/planning.md) · [Draft and revise](docs/cli/writing.md) · [Search, branch and export](docs/cli/library.md) · [Recovery](docs/cli/recovery.md)
 
 ## Development
 
