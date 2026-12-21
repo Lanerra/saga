@@ -36,7 +36,7 @@ Generating a proposal needs only the writer. Approval, drafting and acceptance a
 
 ## Optional semantic search
 
-Before approval, set all three values below to match your Ollama server, embedding model and actual vector size. Leave them unset for graph and literal search alone.
+Before approval, set all three values below to match your embedding server, embedding model and actual vector size. Leave them unset for graph and literal search alone.
 
 ```dotenv
 SAGA_EMBEDDING_URL=http://127.0.0.1:11434
@@ -44,7 +44,7 @@ SAGA_EMBEDDING_MODEL=qwen3-embedding:0.6b
 SAGA_DIMENSIONS=1024
 ```
 
-Use the server root without an API path. Set `SAGA_EMBEDDING_KEY` if required. After approval, keep the same model names, addresses, database and embedding dimensions. Keys, temperatures and limits can change.
+For Ollama, use the server root without an API path. For an OpenAI-compatible server, use its base address ending in `/v1`. Set `SAGA_EMBEDDING_KEY` if required. After approval, keep the same model names, addresses, database and embedding dimensions. Keys, temperatures and limits can change.
 
 ## Generation controls
 

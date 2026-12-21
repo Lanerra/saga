@@ -30,9 +30,9 @@ Your story goes to the model services you choose. Use local services to keep the
 
 **For a first book**, leave both optional checkboxes clear. SAGA manages a private Neo4j graph for each book. Character tracking and phrase search work without an embedding model.
 
-**For search by meaning**, select **Enable Ollama embeddings** before approving the book. Enter the Ollama base address, such as `http://127.0.0.1:11434`, without `/v1` or `/api`. Select an embedding model such as `qwen3-embedding:0.6b` if available. SAGA tests individual and batch requests and measures the vector size. Keep the service available when writing that book. See [how searches work](memory.md#search-for-a-passage).
+**For search by meaning**, select **Enable embeddings** before approving the book. For Ollama, enter its base address, such as `http://127.0.0.1:11434`, without `/v1` or `/api`. For an OpenAI-compatible server, enter its base address ending in `/v1`, and its API key if it needs one. Select an embedding model such as `qwen3-embedding:0.6b` if available. SAGA tests individual and batch requests and measures the vector size. Keep the service available when writing that book. See [how searches work](memory.md#search-for-a-passage).
 
-![Ollama embedding settings on the story memory page](images/embeddings.png)
+![Embedding settings on the story memory page](images/embeddings.png)
 
 **For an existing Neo4j installation**, choose **Use my own Neo4j server** and supply a direct Bolt address, database, user and password. Reserve a dedicated empty database for each new book and branch. A successful connection test does not guarantee the database is empty. Never clear an existing story to make room.
 
