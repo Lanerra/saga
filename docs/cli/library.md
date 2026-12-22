@@ -24,6 +24,31 @@ If there are no literal hits and you [enabled embeddings](setup.md#optional-sema
 
 When checking continuity, compare a request with the later response. Searching for Ivo’s request alone cannot establish whether Maren agreed. The writer uses selected excerpts from up to three earlier chapters, including the previous one, plus relevant cited passages. Give important names and starting facts explicitly in the [scene brief](planning.md#scenes-and-wording).
 
+## Repair story memory
+
+If a book written before 2.0.2 misses names in Japanese prose, start with an offline check. This works in any language.
+
+```bash
+saga repair -p kagi --check
+```
+
+The check compares saved scene links with current name matching. It flags missed names and changes such as matching a longer name instead of a shorter one. It cannot tell whether a model missed a fact. Finish [held or interrupted chapters](recovery.md#resume-a-book) before repairing.
+
+Keep the original book’s [service settings](setup.md). Choose a **different, empty Neo4j database** for the copy. On a server with multiple databases, use an existing empty database such as `kagi-copy`.
+
+```bash
+saga repair -p kagi --full --database kagi-copy
+saga status -p kagi-repaired --chapter 1 --explain
+```
+
+* **`--full`** rebuilds name links and asks the approved writer to extract facts again from each affected chapter. The copy keeps the original prose, event summaries and embeddings. Check the facts against the cited paragraphs.
+* **`--mentions-only`** rebuilds name links without any model calls. Use this in place of `--full` to keep existing facts. If a fact would lose its supporting link, use `--full`.
+* **`--force`** adds every accepted chapter to either mode, even when the check finds no changes. Integrity checks still apply.
+
+For a separate server, replace `--database kagi-copy` with `--destination-env copy.env`. Put only `SAGA_NEO4J_URI` and `SAGA_NEO4J_PASSWORD` in that private file, plus `SAGA_NEO4J_USER` and `SAGA_NEO4J_DATABASE` if different from `neo4j`. Use a direct Bolt address. Shell variables still configure the original book.
+
+The copy defaults to a sibling folder ending in `-repaired`. Choose another new path with `--to PATH`. If interrupted, repeat the same repair command with the same settings and leave the hidden repair folder in place. The original book and its database stay intact. To continue the copy, use its path and switch the Neo4j settings to the copy’s database. Keep the same writer and embedding settings.
+
 ## Branch a book
 
 Choose the **last accepted chapter to keep**. For another version of chapter two, keep chapter one. Put the new project outside the original in a directory that does not exist yet.

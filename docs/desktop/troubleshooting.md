@@ -29,6 +29,7 @@ While work is running, choose **Stop** next to the progress message. Wait for th
 | A manual revision was interrupted | Choose **Resume** if shown. If a new revision reports unfinished work, use the resume action. |
 | Acceptance failed while recording events and the draft is still held | Restore the model connection and retry **Accept chapter**. |
 | A chapter is prepared but has not finished saving | Choose **Resume** to finish that chapter. |
+| Repair stopped partway through | Reopen the original book, choose [**Memory → Repair story memory…**](memory.md#repair-story-memory), then **Resume repair**. |
 
 ## Model requests
 

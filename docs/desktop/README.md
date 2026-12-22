@@ -30,7 +30,7 @@ Use **Your library** on the left to switch books. **Open folder…** opens a boo
 | **Manuscript** | Read prose in order. The centered dividers separate scenes. |
 | **Review** | [Check the evidence](review.md#read-the-evidence) and compare revisions. The number counts findings. |
 | **Characters** | [Follow a character](memory.md#follow-a-character) from their opening description to cited passages. |
-| **Memory** | [Search accepted prose](memory.md#search-for-a-passage) after accepting the first chapter. |
+| **Memory** | After accepting a chapter, [search the prose](memory.md#search-for-a-passage) or [repair story memory](memory.md#repair-story-memory). |
 
 The chapter selector appears at the top right of **Manuscript** and **Review**. Numbered entries are accepted chapters. **Draft** is the chapter awaiting a decision. If a button is missing or disabled, [check the book state](troubleshooting.md#buttons-and-book-state).
 

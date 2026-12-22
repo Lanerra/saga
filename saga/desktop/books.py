@@ -11,6 +11,7 @@ from ..content import ContentManager, decode
 from ..draft import Action, Draft, Replacement
 from ..library import database_path, open_library
 from ..model import Model
+from ..repair import RepairReport, assess
 from ..service import graph_driver, write
 from ..story import Assessment, Finding, Project, Proposal, Publication, Reference, ScenePlan
 from .managed import ManagedGraph
@@ -37,6 +38,7 @@ class Story:
     held: ChapterText | None = None
     preview: str | None = None
     pending: bool = False
+    repair: RepairReport | None = None
 
     @property
     def chapters(self) -> list[ChapterText]:
@@ -110,6 +112,7 @@ def snapshot(path: Path) -> Story:
                 held,
                 library.preview,
                 library.pending is not None,
+                assess(library),
             )
 
 

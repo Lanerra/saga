@@ -11,6 +11,20 @@ _KEYS = {
     "saga_chapter_number": ("Chapter", ("number",)),
     "saga_scene_number": ("Scene", ("chapter", "number")),
 }
+_IDENTIFIERS = dict(_KEYS.values())
+type _Inventory = dict[tuple[object, ...], dict[str, object]]
+
+
+def _matches(expected: dict[str, object] | None, actual: dict[str, object]) -> bool:
+    # Python considers True, 1 and 1.0 equal. Graph identity fields require their exact types.
+    if expected != actual:
+        return False
+    for key, value in actual.items():
+        if type(value) is not type(expected[key]):
+            return False
+        if isinstance(value, list) and any(type(item) is not float for item in value):
+            return False
+    return True
 
 
 async def _empty(transaction: AsyncManagedTransaction) -> bool:
@@ -157,6 +171,109 @@ class Neo4jGraph:
         history = await self._history(transaction)
         if history != accepted and (pending is None or history != [*accepted, pending]):
             raise ValueError("Neo4j chapter history differs from the local publication record.")
+
+    def _expected_copy(self, chapters: list[Publication]) -> tuple[_Inventory, _Inventory]:
+        owner: dict[str, object] = {"project_id": self.identity}
+        nodes: _Inventory = {
+            ("SagaGraphOwner", "exclusive"): dict(
+                owner, key="exclusive", version=2, digest=self.digest
+            ),
+        }
+        edges: _Inventory = {}
+        for entity in self.entities:
+            nodes["Entity", entity["name"]] = {**owner, **entity}
+        previous = None
+        for number, chapter in enumerate(chapters, 1):
+            if (
+                chapter.number != number
+                or chapter.project != self.digest
+                or chapter.previous != previous
+            ):
+                raise ValueError("Invalid repair publication history.")
+            chapter_key = ("Chapter", number)
+            previous = chapter.digest
+            properties = nodes[chapter_key] = dict(
+                owner,
+                number=number,
+                digest=previous,
+                summary=chapter.review.summary or chapter.review.recap,
+            )
+            if chapter.previous:
+                properties["previous"] = chapter.previous
+            if chapter.embedding:
+                properties["embedding"] = chapter.embedding
+            for index, source in enumerate(chapter.scenes):
+                scene_key = ("Scene", number, index + 1)
+                scene = nodes[scene_key] = dict(
+                    owner,
+                    chapter=number,
+                    number=index + 1,
+                    event=chapter.review.events[index],
+                    source=source,
+                )
+                if chapter.viewpoints:
+                    scene["viewpoint"] = chapter.viewpoints[index]
+                if chapter.scene_embeddings:
+                    scene["embedding"] = chapter.scene_embeddings[index]
+                edges[chapter_key, "HAS_SCENE", scene_key] = owner
+                for name in chapter.mentions[index]:
+                    edges[scene_key, "MENTIONS", ("Entity", name)] = owner
+            for position, fact in enumerate(chapter.review.facts, 1):
+                detail = fact.model_dump(exclude={"subject", "target"}, exclude_unset=True)
+                edges[
+                    ("Entity", fact.subject), "FACT", ("Entity", fact.target), number, position
+                ] = dict(
+                    owner,
+                    chapter=number,
+                    position=position,
+                    source=chapter.scenes[fact.scene - 1],
+                    **detail,
+                )
+        return nodes, edges
+
+    async def verify_copy(self, chapters: list[Publication]) -> None:
+        """Require the whole destination graph to match the sealed copy, without claiming it."""
+        async with self.driver.session(database=self.database, fetch_size=128) as session:
+            await session.execute_read(self._verify_copy, chapters)
+
+    async def _verify_copy(
+        self, transaction: AsyncManagedTransaction, chapters: list[Publication]
+    ) -> None:
+        await _check_schema(transaction)
+        nodes, edges = self._expected_copy(chapters)
+        # Element IDs stay within this transaction. Never fetch a scene vector once per mention.
+        identifiers: dict[str, tuple[object, ...]] = {}
+        result = await transaction.run("MATCH (n) RETURN elementId(n), labels(n), properties(n)")
+        async for identifier, labels, fields in result:
+            if len(labels) != 1 or labels[0] not in _IDENTIFIERS:
+                raise ValueError("Unexpected node in the repaired graph.")
+            label = labels[0]
+            values = tuple(fields.get(field) for field in _IDENTIFIERS[label])
+            if not all(type(value) in (int, str) for value in values):
+                raise ValueError(f"Invalid {label} identity in the repaired graph.")
+            key = (label, *values)
+            if not _matches(nodes.pop(key, None), fields):
+                raise ValueError(f"Repaired {label} differs from the local publication record.")
+            identifiers[identifier] = key
+        if nodes:
+            raise ValueError("Missing node in the repaired graph.")
+
+        result = await transaction.run("""
+            MATCH (a)-[r]->(b) RETURN elementId(a), type(r), elementId(b), properties(r)
+        """)
+        async for start, kind, end, fields in result:
+            edge: tuple[object, ...] = (identifiers.get(start), kind, identifiers.get(end))
+            if kind == "FACT":
+                if (
+                    type(fields.get("chapter")) is not int
+                    or type(fields.get("position")) is not int
+                ):
+                    raise ValueError("Invalid fact identity in the repaired graph.")
+                edge += (fields["chapter"], fields["position"])
+            if not _matches(edges.pop(edge, None), fields):
+                raise ValueError("Repaired relationship differs from the local publication record.")
+        if edges:
+            raise ValueError("Missing relationship in the repaired graph.")
 
     async def publish(self, chapter: Publication) -> None:
         if chapter.project != self.digest:

@@ -575,3 +575,146 @@ def test_character_target_can_be_selected_and_undone(
     editor.edits.forward()
     assert editor.value().length_unit == "characters"
     editor.close()
+
+
+def test_repair_force_keeps_safety_checks_and_finds_interrupted_copy(
+    application: object, tmp_path: Path
+) -> None:
+    from dataclasses import replace
+
+    from saga.config.settings import Services
+    from saga.desktop.profiles import Profile, Shelf
+    from saga.desktop.repair import RepairDialog
+    from saga.repair import RepairReport, staging
+
+    shelf = Shelf(tmp_path / "data", tmp_path / "config")
+    profile = Profile(services=Services(model="writer", neo4j_uri="bolt://localhost:7687"))
+    report = RepairReport(3, 6, 0, (), "", "a" * 64)
+    dialog = RepairDialog(shelf, report, profile)
+    assert dialog.full.isChecked() and not dialog.force.isChecked()
+    assert not dialog.start.isEnabled()
+    dialog.force.click()
+    assert dialog.start.isEnabled() and "3 chapters" in dialog.summary.text()
+    assert profile.services.text_url in dialog.details.text()
+    first = dialog.path
+    dialog.quick.click()
+    assert dialog.path != first and profile.services.text_url not in dialog.details.text()
+    resume = dialog.path
+    dialog.reject()
+    assert not shelf.books.exists()
+    staging(resume).mkdir(parents=True)
+    again = RepairDialog(shelf, report, profile)
+    assert again.path == resume and again.quick.isChecked() and again.force.isChecked()
+    assert again.start.text() == "Resume repair"
+    again.reject()
+    staging(resume).rename(resume)
+    blocked = RepairDialog(shelf, replace(report, blocked="Finish the draft."), profile)
+    blocked.quick.click()
+    blocked.force.click()
+    assert blocked.path != resume and not blocked.start.isEnabled()
+    assert blocked.details.text() == "Finish the draft."
+    blocked.reject()
+    conflict = RepairDialog(shelf, replace(report, affected=(2,), needs_facts=2), profile)
+    conflict.force.click()
+    assert conflict.full.isChecked() and not conflict.quick.isEnabled()
+    assert conflict.start.isEnabled()
+    conflict.reject()
+
+
+def test_repair_notice_can_be_dismissed_without_losing_memory_action(
+    application: object, tmp_path: Path, project: Project
+) -> None:
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from saga.config.settings import Services
+    from saga.desktop.profiles import Shelf
+    from saga.desktop.repair import RepairDialog
+    from saga.desktop.window import Window
+    from saga.repair import staging
+
+    from .test_repair_cli import SOURCE, accepted_book
+
+    shelf = Shelf(tmp_path / "data", tmp_path / "config")
+    files = accepted_book(shelf.books, project, "AdaはBenと会った。")
+    hidden = ContentManager(staging(shelf.new_path()))
+    hidden.create()
+    hidden.write("book.json", files.read("book.json"))
+    window = Window(shelf)
+    window.show()
+    window.open_book(files.root)
+    assert window.library.count() == 1 and window.notice.isVisible()
+    assert window.reader.story and window.reader.story.repair
+    assert window.reader.story.repair.missing == 2
+    window.dismiss.click()
+    window.open_book(files.root)
+    assert not window.notice.isVisible()
+    window.reader.tabs.setCurrentIndex(4)
+    assert window.reader.repair_button.isVisible()
+    choices: list[bool] = []
+
+    def cancel() -> None:
+        dialog = QApplication.activeModalWidget()
+        assert isinstance(dialog, RepairDialog)
+        choices.append(dialog.start.isEnabled() and not dialog.force.isChecked())
+        dialog.reject()
+
+    QTimer.singleShot(0, cancel)
+    window.reader.repair_button.click()
+    assert choices == [False] and not window.activity.busy
+    shelf.save(Services(model="writer", neo4j_uri=SOURCE["SAGA_NEO4J_URI"]))
+    QTimer.singleShot(0, cancel)
+    window.reader.repair_button.click()
+    assert choices == [False, True] and not window.activity.busy
+    assert not (shelf.data / "graphs").exists()
+    window.close()
+
+
+def test_quick_repair_opens_a_separate_desktop_copy(
+    application: object, tmp_path: Path, project: Project, pytestconfig: pytest.Config
+) -> None:
+    from PySide6.QtCore import QEventLoop, QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from saga.config.settings import Services
+    from saga.desktop.managed import ManagedGraph
+    from saga.desktop.profiles import Shelf
+    from saga.desktop.repair import RepairDialog
+    from saga.desktop.window import Window
+
+    from .test_repair_cli import SOURCE, accepted_book
+
+    runtime: Path | None = pytestconfig.getoption("--managed-runtime")
+    if not runtime:
+        pytest.skip("Needs --managed-runtime for a private Neo4j store")
+    shelf = Shelf(tmp_path / "data", tmp_path / "config")
+    shelf.save(Services(model="writer", neo4j_uri=SOURCE["SAGA_NEO4J_URI"]))
+    files = accepted_book(shelf.books, project, "AdaはBenと会った。")
+    window = Window(shelf)
+    window.server = ManagedGraph(shelf, runtime)
+    window.open_book(files.root)
+    original = files.read("chapters/001.md")
+    loop = QEventLoop()
+
+    def choose_quick() -> None:
+        dialog = QApplication.activeModalWidget()
+        assert isinstance(dialog, RepairDialog)
+        dialog.quick.click()
+        dialog.start.click()
+
+    try:
+        QTimer.singleShot(0, choose_quick)
+        window.repair_memory()
+        assert window.activity.busy
+        window.activity.changed.connect(loop.quit)
+        loop.exec()
+        story = window.reader.story
+        assert story and story.project and story.files.root != files.root, window.status.text()
+        assert story.history[0].mentions == [["Ada", "Ben"], ["Ada", "Ben"]]
+        assert story.files.read("chapters/001.md") == original == files.read("chapters/001.md")
+        assert window.library.count() == 2
+        assert window.library.currentItem().text().startswith("Repaired · ")
+        assert shelf.bound(story.files.root, story.project.services).managed == window.server.active
+    finally:
+        window.server.close()
+        window.close()

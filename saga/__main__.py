@@ -58,6 +58,7 @@ Resume any interrupted generation with generate -p PATH.""",
         ("revise", "rewrite one scene of a reviewed draft and pause for inspection"),
         ("accept", "approve the reviewed prose, subject to exact rules and strict review"),
         ("recall", "find passages in accepted chapters by text or semantic similarity"),
+        ("repair", "check story memory or rebuild it in a separate book and database"),
         ("branch", "copy an accepted opening to a new editable book offline"),
         ("status", "inspect the book, a draft, a chapter or a character offline"),
         ("export", "assemble all accepted chapters as Markdown"),
@@ -113,6 +114,33 @@ Resume any interrupted generation with generate -p PATH.""",
             )
         if name == "recall":
             command.add_argument("query", help="phrase or question about the accepted prose")
+        if name == "repair":
+            mode = command.add_mutually_exclusive_group(required=True)
+            mode.add_argument("--check", action="store_true", help="scan accepted scenes offline")
+            mode.add_argument(
+                "--mentions-only",
+                action="store_true",
+                help="rebuild name links without model calls",
+            )
+            mode.add_argument(
+                "--full", action="store_true", help="also extract facts with the approved writer"
+            )
+            command.add_argument(
+                "--force",
+                action="store_true",
+                help="repair every accepted chapter even if no links are missing",
+            )
+            command.add_argument(
+                "--to", type=Path, help="new book directory (default PATH-repaired)"
+            )
+            graph = command.add_mutually_exclusive_group()
+            graph.add_argument("--database", help="different empty database on the same server")
+            graph.add_argument(
+                "--destination-env",
+                type=Path,
+                help="file with only SAGA_NEO4J_* settings for a dedicated empty database",
+            )
+            command.epilog = "Repeat an interrupted repair with the same options to resume."
         if name == "branch":
             command.add_argument(
                 "--after", type=int, required=True, help="last accepted chapter to keep"
@@ -155,7 +183,14 @@ Resume any interrupted generation with generate -p PATH.""",
                 action="store_true",
                 help="show the selection and cited sources for --chapter or --draft",
             )
-    return parser.parse_args()
+    options = parser.parse_args()
+    if (
+        options.command == "repair"
+        and options.check
+        and (options.force or options.to or options.database is not None or options.destination_env)
+    ):
+        parser.error("--check runs offline. Use --mentions-only or --full for repair options.")
+    return options
 
 
 def main() -> None:

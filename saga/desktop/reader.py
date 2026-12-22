@@ -149,6 +149,7 @@ def document() -> QTextBrowser:
 
 class Reader(QWidget):
     query = Signal(str)
+    repair = Signal()
     selection = Signal()
 
     def __init__(self) -> None:
@@ -174,7 +175,8 @@ class Reader(QWidget):
         self.search = QLineEdit()
         self.search.setPlaceholderText("Find a phrase or ask about an earlier scene")
         self.search.returnPressed.connect(self.lookup)
-        stack.addLayout(row(self.search, button("Search", self.lookup)))
+        self.repair_button = button("Repair story memory…", self.repair.emit)
+        stack.addLayout(row(self.search, button("Search", self.lookup), self.repair_button))
         self.hits = document()
         stack.addWidget(self.hits)
         self.tabs.addTab(memory, "Memory")

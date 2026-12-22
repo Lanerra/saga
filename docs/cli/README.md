@@ -31,6 +31,7 @@ Expect `Unapproved candidate with 2 chapters`. Try changing `outline.title` in `
 | Keep a draft or continue automatically | [accept and generate](writing.md#accept-and-continue) |
 | Go from premise to export automatically | [quick](writing.md#run-a-new-story-automatically) |
 | Trace a character or find a passage | [status and recall](library.md#find-a-passage) |
+| Restore missed name links and facts in a separate copy | [repair](library.md#repair-story-memory) |
 | Keep an opening and write a different ending | [branch](library.md#branch-a-book) |
 | Save a finished manuscript | [export](library.md#export-a-manuscript) |
 | Continue after an error | [Recovery by project state](recovery.md) |

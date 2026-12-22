@@ -4,15 +4,17 @@ import argparse
 import asyncio
 import sqlite3
 import sys
+from pathlib import Path
 
 import httpx
 from neo4j import AsyncDriver
 from neo4j.exceptions import DriverError, Neo4jError
 from pydantic import ValidationError
+from pydantic_settings import DotEnvSettingsSource
 
 from .assistant import Exchange, ask, citation, revised
 from .branch import Opening, create_branch
-from .config.settings import Settings
+from .config.settings import Services, Settings
 from .content import ContentManager, decode
 from .editing import inspire, rename
 from .graph import require_empty_graph
@@ -133,6 +135,68 @@ async def chat(options: argparse.Namespace, model: Model) -> None:
                 progress(f"Premise — {form['premise']}\nStyle — {form['style']}")
 
 
+def repair_settings(
+    original: Services, database: str | None, destination_env: Path | None
+) -> Services:
+    if destination_env is None:
+        if not database or not database.strip():
+            raise ValueError(
+                "Choose a separate empty database with --database or --destination-env."
+            )
+        return original.model_copy(update={"neo4j_database": database})
+    if not destination_env.is_file():
+        raise FileNotFoundError(f"Missing destination settings at {destination_env}")
+    graph = DotEnvSettingsSource(Settings, env_file=destination_env)()
+    keys = {"neo4j_uri", "neo4j_database", "neo4j_user", "neo4j_password"}
+    if graph.keys() - keys or not graph.get("neo4j_uri") or not graph.get("neo4j_password"):
+        raise ValueError(
+            "Use only SAGA_NEO4J_* settings in --destination-env. Include the URI and password."
+        )
+    return Services.model_validate(original.model_dump(exclude=keys) | graph)
+
+
+async def repair_book(files: ContentManager, options: argparse.Namespace) -> None:
+    from .repair import check, repair
+
+    scan = check(files)
+    progress(f"Accepted chapters: {scan.chapters} · Scenes: {scan.scenes}")
+    progress(f"Missing name links: {scan.missing}")
+    progress("Affected chapters: " + (", ".join(map(str, scan.affected)) or "none"))
+    if scan.needs_facts:
+        progress(f"A fact in chapter {scan.needs_facts} needs new evidence. Choose --full.")
+    if options.check:
+        if scan.blocked:
+            progress(scan.blocked)
+        return
+    if scan.blocked:
+        raise ValueError(scan.blocked)
+    if not scan.affected and not options.force:
+        progress("No repair needed. Use --force to process every accepted chapter.")
+        return
+    destination = ContentManager(options.to or files.root.with_name(files.root.name + "-repaired"))
+    original = Settings()
+    settings = repair_settings(original, options.database, options.destination_env)
+    progress(f"Repairing a separate copy at {destination.root}. Repeat this command to resume.")
+    async with (
+        httpx.AsyncClient(trust_env=False, timeout=None) as client,
+        graph_driver(settings) as driver,
+    ):
+        await repair(
+            files,
+            destination,
+            original,
+            Model(settings, client),
+            driver,
+            progress,
+            full=options.full,
+            force=options.force,
+            expected=scan.source,
+        )
+    progress(
+        f"Repaired book saved to {destination.root}. Keep its database settings with the copy."
+    )
+
+
 async def run(options: argparse.Namespace) -> None:
     if options.command == "vision":
         from .vision import describe, detect
@@ -156,6 +220,9 @@ async def run(options: argparse.Namespace) -> None:
         progress(inspire(options.category, []))
         return
     files = ContentManager(options.project_dir)
+    if options.command == "repair":
+        await repair_book(files, options)
+        return
     if options.command in {"undo", "redo"}:
         step(files, redo=options.command == "redo")
         progress("Restored book.json.")
@@ -210,9 +277,13 @@ def execute(options: argparse.Namespace) -> None:
     try:
         asyncio.run(run(options))
     except (KeyboardInterrupt, asyncio.CancelledError):
-        print(
-            "Cancelled. Resume approved books with generate and the same -p path.", file=sys.stderr
-        )
+        if options.command == "repair":
+            print("Cancelled. Repeat the same repair command to resume.", file=sys.stderr)
+        else:
+            print(
+                "Cancelled. Resume approved books with generate and the same -p path.",
+                file=sys.stderr,
+            )
         sys.exit(130)
     except ValidationError as error:
         sys.exit(f"Invalid {error.title}. {error}")

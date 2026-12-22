@@ -269,3 +269,10 @@ def inspect_book(files: ContentManager, options: argparse.Namespace) -> None:
                 show_chapter(library, options.chapter, options.explain)
             else:
                 report(library)
+                if any(chapter.mention_rule == "legacy" for chapter in library.accepted):
+                    from .repair import assess
+
+                    if assess(library).affected:
+                        print(
+                            "Story memory repair available. Run repair --check with the same -p path."
+                        )

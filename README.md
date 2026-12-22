@@ -112,7 +112,9 @@ Writing in Japanese, Chinese or Thai? Request the language in your premise
 and choose [**Total length → Characters**](docs/desktop/planning.md#story)
 or use [`--characters 4000`](docs/cli/planning.md#character-targets) for a
 4,000-character book. Use the same names in the plan and prose so SAGA can
-link them to scenes even without spaces.
+link them to scenes even without spaces. For older books, use [**Repair story
+memory**](docs/desktop/memory.md#repair-story-memory) on the Memory tab or [check the book offline](docs/cli/library.md#repair-story-memory)
+to restore missed links in a separate copy.
 
 Try [Brainstorm](docs/desktop/planning.md#brainstorm-with-your-writer) for help
 with a premise or scene. Review proposed edits before applying them.

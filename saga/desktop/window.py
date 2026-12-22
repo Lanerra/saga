@@ -1,6 +1,7 @@
 """The writer's library and contextual actions for one open book."""
 
 import sqlite3
+from dataclasses import replace
 from pathlib import Path
 
 import httpx
@@ -34,6 +35,7 @@ from .jobs import Activity, Progress
 from .managed import ManagedGraph
 from .profiles import Shelf
 from .reader import Reader, render_hits
+from .repair import RepairDialog
 from .setup import Setup
 from .theme import apply_theme, illustration
 from .widgets import BookTitle, button, label, panel, problem, row
@@ -107,7 +109,17 @@ class Window(QMainWindow):
         header.setStretch(0, 1)
         layout.addLayout(header)
         layout.addWidget(self.meta)
+        self.dismissed: set[str] = set()
+        self.notice = QWidget()
+        self.notice_text = label("")
+        self.dismiss = button("Dismiss", self.dismiss_notice)
+        notice = row(self.notice_text, button("Review repairs", self.repair_memory), self.dismiss)
+        notice.setContentsMargins(0, 0, 0, 0)
+        notice.setStretch(0, 1)
+        self.notice.setLayout(notice)
+        layout.addWidget(self.notice)
         self.reader = Reader()
+        self.reader.repair.connect(self.repair_memory)
         self.reader.query.connect(self.lookup)
         self.reader.selection.connect(self.actions_for_book)
         layout.addWidget(self.reader, 1)
@@ -174,7 +186,11 @@ class Window(QMainWindow):
         return accepted
 
     def refresh_library(self, selected: Path | None = None) -> None:
-        folders = [p.parent for p in self.shelf.books.glob("*/book.json")]
+        folders = [
+            p.parent
+            for p in self.shelf.books.glob("*/book.json")
+            if not p.parent.match(".*.repair")
+        ]
         if selected and selected not in folders:
             folders.append(selected)
         self.library.clear()
@@ -183,6 +199,8 @@ class Window(QMainWindow):
                 title = decode(Proposal, ContentManager(path).read("book.json")).outline.title
             except (OSError, ValueError):
                 title = f"Check book · {path.name[:10]}"
+            if (path / "repair.json").is_file():
+                title = "Repaired · " + title
             item = QListWidgetItem(title)
             item.setData(Qt.ItemDataRole.UserRole, str(path))
             item.setToolTip(str(path))
@@ -209,11 +227,50 @@ class Window(QMainWindow):
         self.refresh_library(path)
         self.pages.setCurrentIndex(1)
         self.title.display(story.plan.outline.title)
+        report = story.repair
+        self.notice.setVisible(
+            bool(report and report.affected and report.source not in self.dismissed)
+        )
+        if report:
+            self.notice_text.setText(
+                f"Story memory update available  ·  Affected chapters  {len(report.affected)} / {report.chapters}"
+            )
         self.meta.setText(
             f"{len(story.history)} of {len(story.plan.outline.chapters)} chapters accepted     ·     {story.words:,} / {story.plan.target_words:,} {story.plan.length_unit}     ·     {story.plan.quality.capitalize()} review"
         )
         self.status.clear()
         self.actions_for_book()
+
+    def dismiss_notice(self) -> None:
+        story = self.reader.story
+        assert story and story.repair
+        self.dismissed.add(story.repair.source)
+        self.notice.hide()
+
+    def repair_memory(self) -> None:
+        story = self.reader.story
+        assert story and story.project and story.repair
+        report = story.repair
+        try:
+            profile = self.shelf.bound(story.files.root, story.project.services)
+        except (ValueError, OSError) as error:
+            profile = None
+            report = replace(report, blocked=report.blocked or problem(error))
+        dialog = RepairDialog(self.shelf, report, profile, self)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            dialog.deleteLater()
+            return
+        process = dialog.operation(story.files, self.server)
+        dialog.deleteLater()
+        expected = story.repair.source
+
+        def ready(copy: Path) -> None:
+            self.dismissed.add(expected)
+            self.open_book(copy)
+            if self.reader.story and self.reader.story.files.root == copy:
+                self.status.setText("Opened the repaired copy. The original book is unchanged.")
+
+        self.activity.start(process, ready)
 
     def reveal(self) -> None:
         story = self.reader.story

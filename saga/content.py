@@ -18,7 +18,8 @@ from pydantic import BaseModel
 
 from .story import Record, checksum
 
-_RENAME_EXCL = 0x4  # <stdio.h> on macOS
+_RENAME_EXCL = 0x4
+_RENAME_NOREPLACE = 1
 
 
 def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -49,11 +50,15 @@ def _flush(descriptor: int) -> None:
 
 
 def _rename_exclusive(directory: int, source: str, target: str) -> None:
-    """Give a finished temporary file its only name, failing if the name exists (macOS)."""
+    """Publish within one directory without replacing even an empty destination."""
     libc = ctypes.CDLL(None, use_errno=True)
-    rename = libc.renameatx_np
+    if sys.platform == "darwin":
+        rename, flags = libc.renameatx_np, _RENAME_EXCL
+    else:
+        rename, flags = libc.renameat2, _RENAME_NOREPLACE
+
     rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
-    if rename(directory, os.fsencode(source), directory, os.fsencode(target), _RENAME_EXCL):
+    if rename(directory, os.fsencode(source), directory, os.fsencode(target), flags):
         code = ctypes.get_errno()
         raise OSError(code, os.strerror(code), target)
 
@@ -86,15 +91,32 @@ class ContentManager:
         self.root.mkdir(parents=True, mode=0o700)
         _sync(self.root.parent)
 
+    def publish_directory(self, destination: Path) -> None:
+        if destination.parent != self.root.parent:
+            raise ValueError("Publish a book in the same directory as its temporary copy")
+        directory = os.open(self.root.parent, os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            _rename_exclusive(directory, self.root.name, destination.name)
+            _flush(directory)
+        finally:
+            os.close(directory)
+
     def start_work(self) -> None:
         self.path("work").mkdir(mode=0o700)
         _sync(self.root)
 
     @contextmanager
-    def lock(self) -> Iterator[None]:
+    def lock(self, *, repairing: bool = False) -> Iterator[None]:
         directory = os.open(self.root, os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
             fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            if (
+                not repairing
+                and self.root.name.startswith(".")
+                and self.root.name.endswith(".repair")
+                and (self.root / "repair.json").exists()
+            ):
+                raise ValueError("Incomplete repair. Resume repair from the original book.")
             yield
         finally:
             os.close(directory)

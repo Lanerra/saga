@@ -272,6 +272,13 @@ class Author:
     async def record(self, plan: ScenePlan, scenes: list[str], assessment: Assessment) -> Review:
         if isinstance(assessment, Review):
             return assessment
+        account = await self.account(plan, scenes)
+        result = Review(
+            **account.model_dump(exclude_unset=True), **assessment.model_dump(exclude_unset=True)
+        )
+        return result.checked(self.book, self.number, plan, scenes)
+
+    async def account(self, plan: ScenePlan, scenes: list[str]) -> Account:
         schema = counted_schema(Account, "events", len(scenes))
         lines = [paragraphs(text) for text in scenes]
         present = self.memory_schema(schema, plan, scenes, lines)
@@ -280,10 +287,7 @@ class Author:
         )
         account = await self.model.structured(prompt, Account, schema)
         self.validate_facts(account, len(scenes))
-        result = Review(
-            **account.model_dump(exclude_unset=True), **assessment.model_dump(exclude_unset=True)
-        )
-        return result.checked(self.book, self.number, plan, scenes)
+        return account
 
     @staticmethod
     def validate_facts(account: Account, count: int) -> None:
