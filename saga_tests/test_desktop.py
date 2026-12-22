@@ -555,3 +555,23 @@ def test_setup_shows_saved_embedding_protocol(application: object, tmp_path: Pat
     assert setup.semantic.isChecked()
     assert setup.embedding.protocol.currentText() == "Ollama"
     setup.reject()
+
+
+def test_character_target_can_be_selected_and_undone(
+    application: object, planned_book: Book
+) -> None:
+    from saga.desktop.editors import NewStory, PlanEditor
+
+    story = NewStory()
+    story.premise.setPlainText("日本語で書いてください。")
+    story.units.setCurrentText("Characters")
+    assert story.value().length_unit == "characters"
+    story.close()
+    editor = PlanEditor(planned_book)
+    editor.units.setCurrentText("Characters")
+    assert editor.value().length_unit == "characters"
+    editor.edits.back()
+    assert editor.value() == planned_book
+    editor.edits.forward()
+    assert editor.value().length_unit == "characters"
+    editor.close()

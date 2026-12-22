@@ -17,7 +17,7 @@ from .history import save_plan as save_plan
 from .library import approve, database_path, open_library
 from .memory import Passage, find_phrase, recall
 from .model import Model
-from .story import Book, Finding, Project, Proposal, Record
+from .story import Book, Finding, LengthUnit, Project, Proposal, Record
 
 if TYPE_CHECKING:
     from .draft import Action, Replacement
@@ -27,6 +27,7 @@ class BookRequest(Record):
     premise: str = Field(min_length=1, max_length=16000, pattern=r"\S")
     chapters: int = Field(ge=1, le=120)
     scenes: int = Field(ge=1, le=12)
+    length_unit: LengthUnit = "words"
     words: int = Field(ge=1, le=1_000_000)
     revisions: int = Field(default=1, ge=0, le=5)
     strict: bool = False
@@ -34,7 +35,7 @@ class BookRequest(Record):
     @model_validator(mode="after")
     def check_length(self) -> "BookRequest":
         if self.words < self.chapters * self.scenes:
-            raise ValueError("Allow at least one word per scene")
+            raise ValueError("Allow at least one word or character per scene")
         return self
 
 
@@ -44,10 +45,16 @@ async def propose(files: ContentManager, request: BookRequest, model: Model) -> 
     candidate = Proposal(
         premise=request.premise,
         outline=await outline(
-            model, request.premise, request.chapters, request.scenes, request.words
+            model,
+            request.premise,
+            request.chapters,
+            request.scenes,
+            request.words,
+            request.length_unit,
         ),
         scenes_per_chapter=request.scenes,
         target_words=request.words,
+        length_unit=request.length_unit,
         revision_limit=request.revisions,
         quality="strict" if request.strict else "author",
     )

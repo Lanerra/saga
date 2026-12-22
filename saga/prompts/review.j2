@@ -86,6 +86,7 @@ editorial suggestions are nonblocking. Never change the author's instructions.
 Only flagged scenes will be rewritten. Skip matters of taste. If all checks pass,
 return an empty issues list.
 
-Keep the report concise. Summary under 60 words. Each event under 30 words.
+Keep the report concise. {% if book.length_unit == "characters" %}Use a short summary and one sentence per event.{% else %}Summary under 60 words. Each event under 30 words.{% endif %}
+
 Each fact describes one change in a single sentence. Do not quote whole
 paragraphs, copy the story into a field or include analysis.

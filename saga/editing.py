@@ -1,12 +1,12 @@
 """Field-level changes to an editable plan and local name ideas."""
 
 import random
-import re
 from dataclasses import dataclass
 from typing import Any
 
 from pydantic import TypeAdapter
 
+from .names import name_pattern
 from .story import Name
 
 type Form = dict[str, Any]
@@ -81,11 +81,7 @@ def rename(form: Form, old: str, new: str) -> list[Change]:
         raise ValueError("Choose one existing name with the exact spelling.")
     if new == old or any(n != old and n.casefold() == new.casefold() for n in names):
         raise ValueError("Choose a different, unused name.")
-    # Match the longest catalog entry first so 'harbor chart' survives renaming 'harbor'.
-    alternatives = "|".join(
-        re.escape(n) for n in sorted(filter(bool, names), key=len, reverse=True)
-    )
-    pattern = re.compile(rf"(?<!\w)(?:{alternatives})(?!\w)")
+    pattern = name_pattern(tuple(names))
     changes = []
     for path, value in text_fields(form).items():
         if path[0] not in {"premise", "outline"} or path[-1] == "kind":

@@ -33,7 +33,7 @@ saga branch -p dry-atlas --after 1 --to second-tide
 saga status -p second-tide
 ```
 
-Edit `second-tide/book.json`. Only the title, word target and chapters after the copied opening may change. Keep `branch.json` and the plan’s branch reference intact. Keep 1–119 accepted chapters and leave at least one chapter to write. Start a new book to change the first chapter.
+Edit `second-tide/book.json`. Only the title, length target and unit and chapters after the copied opening may change. Keep `branch.json` and the plan’s branch reference intact. Keep 1–119 accepted chapters and leave at least one chapter to write. Start a new book to change the first chapter.
 
 Select a **different empty Neo4j database** for the branch. Keep the parent’s configuration available so you can restore it when you switch back. After verifying the new configuration, approve the branch.
 

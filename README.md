@@ -108,6 +108,12 @@ example, including [screenshots of the plan editor](docs/desktop/planning.md).
    time or choose **Write remaining** to accept chapters automatically as
    they pass review. **Export** saves a Markdown copy when the book is complete.
 
+Writing in Japanese, Chinese or Thai? Request the language in your premise
+and choose [**Total length → Characters**](docs/desktop/planning.md#story)
+or use [`--characters 4000`](docs/cli/planning.md#character-targets) for a
+4,000-character book. Use the same names in the plan and prose so SAGA can
+link them to scenes even without spaces.
+
 Try [Brainstorm](docs/desktop/planning.md#brainstorm-with-your-writer) for help
 with a premise or scene. Review proposed edits before applying them.
 [Inspiration](docs/desktop/planning.md#find-or-change-a-name) suggests names

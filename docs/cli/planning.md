@@ -18,8 +18,20 @@ For a longer premise, use `-` as the premise and supply standard input, for exam
 | `--chapters` | 3 | Number of chapters, 1–120. |
 | `--scenes` | 3 | Scenes per chapter, 1–12. Every chapter uses the same count. |
 | `--words` | 650 per scene | Word target for the entire book, up to 1,000,000. Allow at least one word per scene. |
+| `--characters` | Off | Character target for the entire book, up to 1,000,000. Allow at least one character per scene. |
 | `--revisions` | 1 | Automatic repair passes, 0–5. Zero leaves manual revision available. |
 | `--strict` | Off | Require a clear review before acceptance. [Compare review modes](writing.md#accept-and-continue). |
+
+## Character targets
+
+For Japanese, Chinese or Thai, try a character target and request the language in your premise.
+
+```bash
+saga bootstrap -p kagi --chapters 2 --scenes 2 --characters 4000 "日本語で書いてください。美咲は駅で太郎に鍵を渡す。"
+saga status -p kagi
+```
+
+Both `bootstrap` and `quick` accept either `--characters` or `--words`. Here the first scene gets about 1,000 characters. Progress counts punctuation and skips whitespace. Existing word targets stay in words.
 
 ## Interactive planning
 
@@ -44,7 +56,7 @@ saga undo -p dry-atlas
 saga redo -p dry-atlas
 ```
 
-The first command previews linked names and text, including wording rules. Review the output before applying all matches. Matching is case-sensitive and respects whole catalog names. Check aliases manually. Renames require an unapproved plan without a copied opening.
+The first command previews linked names and text, including wording rules. Review the output before applying all matches. Matching is case-sensitive and respects whole catalog names. In `美咲は`, SAGA matches `美咲` even without a space. It prefers the longest listed name at each position and skips single kanji next to other kanji. Check ambiguous matches and aliases manually. Previously accepted chapters keep their original links. Renames require an unapproved plan without a copied opening.
 
 SAGA retains up to 20 previous saves in `plan-history.json` alongside the proposal. Keep this file private. Undo and redo operate on SAGA saves. Saving a new edit clears redo, and editing `book.json` externally can invalidate history. Approval locks the plan.
 
@@ -67,7 +79,8 @@ Edit the unapproved `book.json` in a text editor. The remaining examples use [dr
 | --- | --- |
 | `premise` | State the central conflict and any binding ending. Remove contradictions when revising the plan. |
 | `outline.title`, `outline.style`, `outline.setting` | Name the book, specify voice, viewpoint and tense, then describe the world at the opening. |
-| `target_words` | Divide by chapters and scenes to estimate pacing. Later scene budgets can adjust by up to 25%. |
+| `target_words` | Numeric target for the whole book in the selected unit. Later scene budgets can adjust by up to 25%. |
+| `length_unit` | Use `"words"` (default when omitted) or `"characters"`. Set `target_words` to the desired number in that unit. |
 | `scenes_per_chapter` | Match the length of every chapter’s `scenes` array. |
 | `quality`, `revision_limit` | Use `"author"` or `"strict"` and a number from 0 to 5. |
 | `outline.chapters` | Arrange chapters in story order. Each needs a `title` and a `scenes` array. |

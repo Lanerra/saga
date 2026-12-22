@@ -25,16 +25,16 @@ If you need a starting point, try [Brainstorm](planning.md#brainstorm-with-your-
 
 For **Voice and style**, try *Quiet fantasy in first person, past tense. Maren narrates. Show fear through the small movements of her hands.*
 
-![New story fields for voice, chapters, scenes, total words, revisions and strict review](images/new-story.png)
+![New story fields for voice, chapters, scenes, length and unit, revisions and strict review](images/new-story.png)
 
 | Control | How to use it |
 | --- | --- |
 | **Chapters** and **Scenes per chapter** | Try 2 of each. Every chapter has the same number of scenes. Choose this before planning. |
-| **Total words** | Try 1,600 for about 400 words per scene. The target covers the whole book. |
+| **Total length** | Choose **Words** and try 1,600 for about 400 words per scene. The target covers the whole book. |
 | **Automatic revisions** | Leave at 1 for a single automatic repair pass or set 0 for none. You can still revise manually. |
 | **Require a clear review before acceptance** | Leave unchecked to decide disputed findings yourself. Check it for [strict review](review.md#decide-whether-to-accept). |
 
-Choose **Create plan**. The model’s proposal will vary from the sample. You can still change the story and word target in **Edit plan**. To change the review mode, automatic pass limit or number of scenes per chapter in the desktop, start a new plan.
+Choose **Create plan**. The model’s proposal will vary from the sample. You can still change the story, target and unit in **Edit plan**. To change the review mode, automatic pass limit or number of scenes per chapter in the desktop, start a new plan.
 
 ## Check the plan
 

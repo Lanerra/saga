@@ -29,13 +29,13 @@ def progress(message: str) -> None:
 
 
 async def bootstrap(files: ContentManager, options: argparse.Namespace, model: Model) -> None:
+    target = options.characters if options.characters is not None else options.words
     request = BookRequest(
         premise=sys.stdin.read(16001) if options.premise == "-" else options.premise,
         chapters=options.chapters,
         scenes=options.scenes,
-        words=options.words
-        if options.words is not None
-        else 650 * options.chapters * options.scenes,
+        words=target if target is not None else 650 * options.chapters * options.scenes,
+        length_unit="characters" if options.characters is not None else "words",
         revisions=options.revisions,
         strict=options.strict,
     )

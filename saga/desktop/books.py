@@ -92,9 +92,7 @@ def snapshot(path: Path) -> Story:
                 if not draft.plan or not draft.review:
                     raise ValueError("Incomplete draft")
                 scenes = [files.text(item) for item in draft.scenes]
-                review = library.assessment(draft.number, draft.review).checked(
-                    library.project.book, draft.number, files.get(ScenePlan, draft.plan), scenes
-                )
+                review = draft.checked_review(library, files.get(ScenePlan, draft.plan), scenes)
                 held = ChapterText(
                     draft.number,
                     scenes,

@@ -58,7 +58,7 @@ On the writing model page, check **Advanced generation settings** below the mode
 
 </details>
 
-The output limit is a ceiling. **Total words** in the story plan controls the writing target. A high output limit cannot expand your server’s context window. If your server exposes separate reasoning and final answer fields, keep internal notes out of the final prose.
+The output limit is a ceiling. **Total length** in the story plan controls the writing target. A high output limit cannot expand your server’s context window. If your server exposes separate reasoning and final answer fields, keep internal notes out of the final prose.
 
 With no writing deadline, SAGA still limits connection attempts to 30 seconds and embedding requests to five minutes by default. A server or proxy can impose its own deadline.
 

@@ -101,6 +101,15 @@ class Editor(QDialog):
         super().accept()
 
 
+def length_units() -> QComboBox:
+    units = choice(["Words", "Characters"])
+    units.setMinimumContentsLength(12)
+    units.setToolTip(
+        "Characters counts punctuation and excludes whitespace. Useful for Japanese and Chinese."
+    )
+    return units
+
+
 class NewStory(Editor):
     def __init__(self, parent: QWidget | None = None, *, settings: Services | None = None) -> None:
         super().__init__("New story", parent)
@@ -116,12 +125,13 @@ class NewStory(Editor):
         self.scenes = number(1, 12, 2)
         self.words = number(1, 1_000_000, 1600)
         self.words.setSingleStep(100)
+        self.units = length_units()
         self.strict = QCheckBox("Require a clear review before acceptance")
         self.revisions = number(0, 5, 1)
         fields.addRow("Voice and style", self.voice)
         fields.addRow("Chapters", self.chapters)
         fields.addRow("Scenes per chapter", self.scenes)
-        fields.addRow("Total words", self.words)
+        fields.addRow("Total length", row(self.words, self.units))
         fields.addRow("Automatic revisions", self.revisions)
         fields.addRow(self.strict)
         self.body.addLayout(fields)
@@ -176,6 +186,7 @@ class NewStory(Editor):
             chapters=self.chapters.value(),
             scenes=self.scenes.value(),
             words=self.words.value(),
+            length_unit="characters" if self.units.currentIndex() else "words",
             strict=self.strict.isChecked(),
             revisions=self.revisions.value(),
         )
@@ -306,6 +317,8 @@ class PlanEditor(Editor):
         fields = form()
         self.title = QLineEdit(plan.outline.title)
         self.words = number(1, 1_000_000, plan.target_words)
+        self.units = length_units()
+        self.units.setCurrentText(plan.length_unit.capitalize())
         self.premise = area(116)
         self.premise.setPlainText(plan.premise)
         self.voice = area(78)
@@ -313,7 +326,7 @@ class PlanEditor(Editor):
         self.setting = area(106)
         self.setting.setPlainText(plan.outline.setting)
         fields.addRow("Title", self.title)
-        fields.addRow("Total words", self.words)
+        fields.addRow("Total length", row(self.words, self.units))
         fields.addRow("Premise", self.premise)
         fields.addRow("Voice and style", self.voice)
         if opening:
@@ -409,6 +422,7 @@ class PlanEditor(Editor):
         for line in (self.title, self.chapter_title):
             line.textChanged.connect(self.watcher(line))
         self.words.valueChanged.connect(self.watcher(self.words))
+        self.units.currentIndexChanged.connect(self.watcher(self.units))
         for scene in self.scenes:
             for combo in (scene.place, scene.viewpoint):
                 combo.currentTextChanged.connect(self.watcher(combo))
@@ -525,6 +539,7 @@ class PlanEditor(Editor):
         outline = data["outline"]
         self.title.setText(outline["title"])
         self.words.setValue(data["target_words"])
+        self.units.setCurrentText(data["length_unit"].capitalize())
         self.premise.setPlainText(data["premise"])
         self.voice.setPlainText(outline["style"])
         self.setting.setPlainText(outline["setting"])
@@ -628,6 +643,7 @@ class PlanEditor(Editor):
         self.record()
         data = self.original.model_dump(exclude={"outline": {"chapters"}})
         data["target_words"] = self.words.value()
+        data["length_unit"] = self.units.currentText().lower()
         data["outline"].update(title=self.title.text(), chapters=self.chapters.copy())
         if not self.opening:
             entities = []

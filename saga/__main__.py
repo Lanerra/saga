@@ -78,8 +78,14 @@ Resume any interrupted generation with generate -p PATH.""",
             command.add_argument(
                 "--scenes", type=int, default=3, help="scenes per chapter (default 3)"
             )
-            command.add_argument(
+            length = command.add_mutually_exclusive_group()
+            length.add_argument(
                 "--words", type=int, help="total word target (default 650 per scene)"
+            )
+            length.add_argument(
+                "--characters",
+                type=int,
+                help="total character target excluding whitespace, e.g. for Japanese",
             )
             command.add_argument(
                 "--revisions",

@@ -3,10 +3,15 @@
 import hashlib
 import math
 import re
+import unicodedata
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, model_validator
+
+from .names import MentionRule, mentions
+
+type LengthUnit = Literal["words", "characters"]
 
 Digest = Annotated[str, Field(pattern=r"^[a-f0-9]{64}$")]
 # Constrained decoders can force a closing quote mid-word at maxLength.
@@ -160,10 +165,8 @@ class Outline(Record):
     def names(self, kind: str | None = None) -> list[str]:
         return [entity.name for entity in self.entities if kind is None or entity.kind == kind]
 
-    def mentions(self, text: str) -> list[str]:
-        return [
-            name for name in self.names() if re.search(rf"(?<!\w){re.escape(name)}(?!\w)", text)
-        ]
+    def mentions(self, text: str, rule: MentionRule = "script") -> list[str]:
+        return mentions(self.names(), text, rule)
 
 
 class Proposal(Record):
@@ -173,6 +176,7 @@ class Proposal(Record):
     outline: Outline
     scenes_per_chapter: int = Field(ge=1, le=12)
     target_words: int = Field(gt=0, le=1_000_000)
+    length_unit: LengthUnit = "words"
     revision_limit: int = Field(ge=0, le=5)
     quality: Literal["author", "strict"]
     branch: Digest | None = None
@@ -183,7 +187,7 @@ class Book(Proposal):
     def check_plan(self) -> Self:
         self.outline.check_catalog()
         if self.target_words < len(self.outline.chapters) * self.scenes_per_chapter:
-            raise ValueError("Allow at least one word per scene")
+            raise ValueError("Allow at least one word or character per scene")
         for chapter in self.outline.chapters:
             goals = chapter.goals(self.scenes_per_chapter)
             numbers = [item.scene for item in goals]
@@ -196,6 +200,11 @@ class Book(Proposal):
                 if any(phrase.casefold() in text.casefold() for text in required):
                     raise ValueError("A required phrase contains a forbidden phrase")
         return self
+
+    def measure(self, text: str) -> int:
+        if self.length_unit == "characters":
+            return sum(not char.isspace() for char in unicodedata.normalize("NFC", text))
+        return len(text.split())
 
     def scene_words(self, chapter: int, scene: int, written: int | None = None) -> int:
         total = share(self.target_words, len(self.outline.chapters), chapter)
@@ -445,13 +454,21 @@ class Review(Assessment, Account, ChapterRecap):
         if any(issue.scene > len(present) for issue in self.issues):
             raise ValueError("Review finding refers to a missing scene")
 
-    def checked(self, book: Book, number: int, plan: ScenePlan, scenes: list[str]) -> Self:
+    def checked(
+        self,
+        book: Book,
+        number: int,
+        plan: ScenePlan,
+        scenes: list[str],
+        *,
+        rule: MentionRule = "script",
+    ) -> Self:
         review = super().checked(book, number, plan, scenes)
         if isinstance(book.outline.chapters[number - 1], Chapter) and not self.summary:
             raise ValueError("Beat-based chapters require a summary")
         self.check(
             book,
-            [book.outline.mentions(text) for text in scenes],
+            [book.outline.mentions(text, rule) for text in scenes],
             [scene.viewpoint for scene in plan.scenes],
         )
         counts = [len(paragraphs(text)) for text in scenes]
@@ -482,6 +499,7 @@ class Publication(Record):
     manuscript: Digest
     plan: Digest
     scenes: list[Digest] = Field(min_length=1, max_length=12)
+    mention_rule: MentionRule = "legacy"
     mentions: list[list[Name]] = Field(min_length=1, max_length=12)
     revision: int = Field(ge=0)
     review: Review

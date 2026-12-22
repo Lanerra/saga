@@ -20,7 +20,7 @@ Choose the last accepted chapter you want to **keep**. The branch includes that 
 ![Keep the opening through chapter one in the branch dialog](images/branch.png)
 
 1. Open the original book and select **Branch…** above the reading pane. Enter the chapter number in **Keep the opening through chapter**. SAGA creates a separate proposal and opens its editor.
-2. Give it a distinctive title. In **Chapters and scenes**, edit the chapters after the split or choose **Add chapter**. You can also change the total word target for the whole book, including the copied opening.
+2. Give it a distinctive title. In **Chapters and scenes**, edit the chapters after the split or choose **Add chapter**. You can also change the total length and unit for the whole book, including the copied opening.
 3. Leave at least one chapter to write after the opening. A branch can keep up to 119 chapters of the 120-chapter maximum. The premise, voice, setting, catalog and copied scenes stay fixed.
 4. Check the first new scene against the last copied paragraph. For example, keep the wet handprint in chapter one but let Maren discover a second print instead of rising water. Update the final scene too, since she no longer has a depth measurement. Check any inherited [wording rules](planning.md#exact-wording), then choose **Save plan**.
 5. With managed storage, SAGA gives the branch its own graph. With external storage, select a **different empty database** in [Settings](setup.md#choose-story-memory) before approval. Choose **Approve and draft**.

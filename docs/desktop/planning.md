@@ -36,7 +36,9 @@ Use **Title** for the name shown in the library and export. **Premise** is the b
 
 Keep **Premise**, **Voice and style** and **Setting** consistent. If you change the narrator from third person to first, look for the old instruction in the premise too. Describe the setting as it stands on the opening page. Save discoveries for the scene where they happen.
 
-Divide **Total words** by chapters and then by scenes per chapter. The [short example](../examples/the-dry-atlas.json) uses 1,600 ÷ 2 ÷ 2, about 400 words per scene. [See the full Story tab](../../assets/saga-story.png) for a longer version. SAGA adjusts later scene targets by up to 25% as the manuscript grows. It does not cut a scene off at the word target.
+Divide **Total length** by chapters and then by scenes per chapter. The [short example](../examples/the-dry-atlas.json) uses 1,600 ÷ 2 ÷ 2, about 400 words per scene. SAGA adjusts later scene targets by up to 25% as the manuscript grows. The target is a pacing guide. SAGA lets each scene finish.
+
+For Japanese, Chinese or Thai, try **Total length → Characters** in **New story** or **Edit plan → Story**. With 4,000 characters across four scenes, the writer starts with about 1,000 per scene. Progress counts punctuation and skips spaces and line breaks. Switching units keeps the number, so check it before approval. Specify the writing language separately in **Voice and style**, for example *日本語で書いてください。*
 
 ## Characters and places
 
@@ -58,6 +60,8 @@ In **New story**, open **Inspiration** to insert a name at the cursor in the pre
 ![Floating name generator](images/inspiration.png)
 
 Double-click a name or select **Rename** to type your own. For existing names, review the changes before choosing **Apply selected**. Scene locations and narrator references follow automatically. Uncheck any text changes you want to skip, especially wording rules. Matching respects capital letters and whole names. Renaming *harbor* leaves *harbor chart* intact when both appear in the catalog. Check nicknames and other spellings yourself.
+
+Names can touch surrounding text. In *美咲は駅で太郎に鍵を渡した。* SAGA can link 美咲, 駅, 太郎 and 鍵 to the scene. If both 美咲 and 咲 are listed, renaming 咲 leaves 美咲 alone. A single kanji beside another kanji is skipped to avoid changing compounds such as 東京駅. Check the preview for ambiguous matches. Chapters accepted before 2.0.2 keep their original links.
 
 **Undo** and **Redo** work across tabs. A rename takes one undo. **History** loads an earlier saved proposal into the editor for inspection. **Cancel** leaves the saved book alone. **Save plan** keeps up to 20 prior versions in the private book folder. Editing the file outside SAGA may invalidate that history. Copied openings keep their original catalog.
 

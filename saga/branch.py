@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from pydantic import Field
 
 from .content import ContentManager, decode
+from .names import MentionRule
 from .story import Book, Digest, Record, Reference, Review, ScenePlan, checksum
 
 if TYPE_CHECKING:
@@ -12,6 +13,7 @@ if TYPE_CHECKING:
 
 
 class OpeningChapter(Record):
+    mention_rule: MentionRule = "legacy"
     plan: ScenePlan
     scenes: list[str] = Field(min_length=1, max_length=12)
     revision: int = Field(ge=0)
@@ -39,6 +41,7 @@ def create_branch(parent: "Library", destination: ContentManager, after: int) ->
         book=book,
         chapters=[
             OpeningChapter(
+                mention_rule=chapter.mention_rule,
                 plan=files.get(ScenePlan, chapter.plan),
                 scenes=[files.text(item) for item in chapter.scenes],
                 revision=chapter.revision,
@@ -74,6 +77,7 @@ def read_opening(files: ContentManager, book: Book) -> list[OpeningChapter]:
         update={
             "branch": book.branch,
             "target_words": book.target_words,
+            "length_unit": book.length_unit,
             "outline": original.outline.model_copy(
                 update={
                     "title": book.outline.title,

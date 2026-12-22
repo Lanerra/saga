@@ -210,7 +210,7 @@ class Window(QMainWindow):
         self.pages.setCurrentIndex(1)
         self.title.display(story.plan.outline.title)
         self.meta.setText(
-            f"{len(story.history)} of {len(story.plan.outline.chapters)} chapters accepted     ·     {story.words:,} / {story.plan.target_words:,} words     ·     {story.plan.quality.capitalize()} review"
+            f"{len(story.history)} of {len(story.plan.outline.chapters)} chapters accepted     ·     {story.words:,} / {story.plan.target_words:,} {story.plan.length_unit}     ·     {story.plan.quality.capitalize()} review"
         )
         self.status.clear()
         self.actions_for_book()

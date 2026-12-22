@@ -31,7 +31,7 @@ def report(library: Library) -> None:
     book = library.project.book
     total = len(book.outline.chapters)
     print(
-        f"Accepted {len(library.accepted)}/{total} chapters · {library.words}/{book.target_words} words"
+        f"Accepted {len(library.accepted)}/{total} chapters · {library.words}/{book.target_words} {book.length_unit}"
     )
     for chapter in library.accepted:
         if chapter.review.issues:
@@ -198,9 +198,7 @@ def show_draft(library: Library, sources: bool) -> None:
         raise ValueError("Incomplete draft")
     book = library.project.book
     scenes = [files.text(item) for item in draft.scenes]
-    review = library.assessment(draft.number, draft.review).checked(
-        book, draft.number, files.get(ScenePlan, draft.plan), scenes
-    )
+    review = draft.checked_review(library, files.get(ScenePlan, draft.plan), scenes)
     for position, scene in enumerate(scenes, 1):
         if sources:
             scene = "\n".join(

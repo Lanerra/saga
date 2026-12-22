@@ -12,6 +12,7 @@ from .story import (
     Assessment,
     Book,
     Finding,
+    LengthUnit,
     Outline,
     Publication,
     Reading,
@@ -36,7 +37,14 @@ def counted_schema(model: type[Record], field: str, count: int) -> dict[str, Any
     return schema
 
 
-async def outline(model: Model, premise: str, count: int, scenes: int, words: int) -> Outline:
+async def outline(
+    model: Model,
+    premise: str,
+    count: int,
+    scenes: int,
+    words: int,
+    length_unit: LengthUnit = "words",
+) -> Outline:
     schema = counted_schema(Outline, "chapters", count)
     entity_budget = min(schema["properties"]["entities"]["maxItems"], 6 + count * scenes)
     schema["properties"]["entities"]["maxItems"] = entity_budget
@@ -54,6 +62,7 @@ async def outline(model: Model, premise: str, count: int, scenes: int, words: in
         count=count,
         scenes=scenes,
         words=words,
+        length_unit=length_unit,
         entity_budget=entity_budget,
     )
     result = await model.structured(prompt, Outline, schema)
@@ -166,7 +175,7 @@ class Author:
                 words=self.book.scene_words(
                     self.number,
                     position,
-                    self.accepted_words + sum(len(text.split()) for text in prior),
+                    self.accepted_words + sum(self.book.measure(text) for text in prior),
                 ),
             )
         )

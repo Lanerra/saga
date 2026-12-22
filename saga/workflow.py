@@ -145,7 +145,7 @@ class Writer:
         review = await self.author(state.number, state.sources(self.library)).review(
             plan, scenes, request
         )
-        return {"review": self.files.put(review)}
+        return {"review": self.files.put(review), "mention_rule": "script"}
 
     def after_review(self, state: Draft) -> str:
         if state.review is None:
@@ -221,6 +221,7 @@ class Writer:
             plan=self.files.put(source.plan),
             scenes=[self.files.put(text) for text in source.scenes],
             review=self.files.put(source.review),
+            mention_rule=source.mention_rule,
             revision=source.revision,
         )
 
@@ -228,7 +229,7 @@ class Writer:
         if not state.plan or not state.review:
             raise ValueError("A complete plan and review are required")
         scenes = [self.files.text(reference) for reference in state.scenes]
-        present = [self.book.outline.mentions(text) for text in scenes]
+        rule = state.mention_rule
         plan = self.files.get(ScenePlan, state.plan)
         if state.number <= len(self.library.opening):
             original = self.library.opening[state.number - 1]
@@ -238,14 +239,14 @@ class Writer:
         else:
             selection = state.sources(self.library)
             references = selection.references
-            assessment = self.library.assessment(state.number, state.review).checked(
-                self.book, state.number, plan, scenes
-            )
+            assessment = state.checked_review(self.library, plan, scenes)
             if not assessment.can_accept(self.book, state.number, scenes, author_approved):
                 raise ValueError(
                     "Unresolved requirements block acceptance. Inspect with status --draft."
                 )
             if isinstance(self.book.outline.chapters[state.number - 1], SceneChapter):
+                # Scene briefs record facts at publication, even for a held draft.
+                rule = "script"
                 self.progress(f"Recording events from chapter {state.number}")
             review = await self.author(state.number, selection).record(plan, scenes, assessment)
         return Publication(
@@ -255,7 +256,8 @@ class Writer:
             manuscript=checksum(manuscript(self.book, state.number, scenes)),
             plan=state.plan,
             scenes=state.scenes,
-            mentions=present,
+            mention_rule=rule,
+            mentions=[self.book.outline.mentions(text, rule) for text in scenes],
             revision=state.revision,
             review=review,
             author_approved=author_approved,

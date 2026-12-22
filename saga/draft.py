@@ -9,7 +9,18 @@ from pydantic import Field
 
 from .library import Library
 from .memory import Selection
-from .story import Digest, Finding, Record, Reference, Review, SceneChapter, literal_findings
+from .names import MentionRule
+from .story import (
+    Assessment,
+    Digest,
+    Finding,
+    Record,
+    Reference,
+    Review,
+    SceneChapter,
+    ScenePlan,
+    literal_findings,
+)
 
 type Action = Literal["generate", "preview", "accept", "revise"]
 
@@ -42,10 +53,20 @@ class Draft(Record):
     plan: Digest | None = None
     scenes: list[Digest] = Field(default_factory=list)
     review: Digest | None = None
+    mention_rule: MentionRule = "legacy"
     revision: int = Field(default=0, ge=0)
     originals: list[Digest] = Field(default_factory=list)
     feedback: Digest | None = None
     redraft: bool = False
+
+    def checked_review(self, library: Library, plan: ScenePlan, scenes: list[str]) -> Assessment:
+        if not self.review:
+            raise ValueError("Missing chapter review")
+        assessment = library.assessment(self.number, self.review)
+        book = library.project.book
+        if isinstance(assessment, Review):
+            return assessment.checked(book, self.number, plan, scenes, rule=self.mention_rule)
+        return assessment.checked(book, self.number, plan, scenes)
 
     def repairs(self, library: Library, digest: str, scenes: list[str]) -> list[Finding]:
         book = library.project.book

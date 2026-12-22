@@ -104,7 +104,9 @@ class Library:
                 self.pending = chapter
 
     def _record(self, chapter: Publication) -> None:
-        self.words += sum(len(self.files.text(item).split()) for item in chapter.scenes)
+        self.words += sum(
+            self.project.book.measure(self.files.text(item)) for item in chapter.scenes
+        )
         self.accepted.append(chapter)
 
     @property
@@ -144,10 +146,17 @@ class Library:
             and not chapter.author_approved
         ):
             raise ValueError("Unresolved review findings block publication")
-        if chapter.mentions != [book.outline.mentions(text) for text in scenes]:
+        if chapter.mentions != [
+            book.outline.mentions(text, chapter.mention_rule) for text in scenes
+        ]:
             raise ValueError("Entity mentions do not match the manuscript")
         if planned or "coverage" in chapter.review.model_fields_set:
-            if chapter.review.checked(book, chapter.number, plan, scenes) != chapter.review:
+            if (
+                chapter.review.checked(
+                    book, chapter.number, plan, scenes, rule=chapter.mention_rule
+                )
+                != chapter.review
+            ):
                 raise ValueError("Required outcomes block publication")
             Selection(references=chapter.references).check(chapter.number, len(scenes))
             for source in chapter.references:
@@ -172,7 +181,8 @@ class Library:
         if chapter.number <= len(self.opening):
             original = self.opening[chapter.number - 1]
             if (
-                chapter.manuscript != original.manuscript
+                chapter.mention_rule != original.mention_rule
+                or chapter.manuscript != original.manuscript
                 or chapter.plan != original.plan.digest
                 or chapter.review != original.review
                 or chapter.revision != original.revision

@@ -22,8 +22,14 @@ def editable(files: ContentManager) -> Proposal:
     return decode(Proposal, files.read("book.json"))
 
 
+def plan_checksum(plan: Proposal) -> str:
+    # Plans without an explicit unit have always measured words.
+    exclude = {"length_unit"} if plan.length_unit == "words" else set()
+    return checksum(plan.model_dump_json(exclude=exclude).encode())
+
+
 def history(files: ContentManager, plan: Proposal) -> History:
-    current = checksum(plan.model_dump_json().encode())
+    current = plan_checksum(plan)
     if files.path(FILE).exists():
         saved = decode(History, files.read(FILE))
         if saved.current == current:
@@ -38,9 +44,7 @@ def store(
         read_opening(files, Book.model_validate(plan.model_dump()))
     elif files.path("branch.json").exists():
         raise ValueError("Restore the opening reference in book.json")
-    saved = History(
-        current=checksum(plan.model_dump_json().encode()), past=past[-20:], future=future
-    )
+    saved = History(current=plan_checksum(plan), past=past[-20:], future=future)
     # A failed second write leaves a mismatched history, never a stale undo.
     replace_private(files.path(FILE), saved.model_dump_json().encode())
     replace_private(files.path("book.json"), plan.model_dump_json(indent=2).encode())

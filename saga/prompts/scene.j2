@@ -1,4 +1,8 @@
-Write chapter {{ number }}, scene {{ position }} of {{ book.scenes_per_chapter }} in about {{ words }} words.
+Write chapter {{ number }}, scene {{ position }} of {{ book.scenes_per_chapter }} in about {{ words }} {{ book.length_unit }}.
+Follow the author's requested language, otherwise write in the language of the scene plan.
+{% if book.length_unit == "characters" %}
+Count punctuation but exclude whitespace.
+{% endif %}
 {{ book.outline.style }}
 Viewpoint — {{ scene.viewpoint }} at {{ scene.place }}. Only {{ scene.viewpoint }}'s inner life is available.
 {% if premise and not book.branch %}

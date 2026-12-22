@@ -11,7 +11,11 @@ Scene to revise
 {{ original }}
 {% endif %}
 
-Write scene {{ position }} of {{ book.scenes_per_chapter }} in approximately {{ words }} words.
+Write scene {{ position }} of {{ book.scenes_per_chapter }} in approximately {{ words }} {{ book.length_unit }}.
+Follow the author's requested language, otherwise write in the language of the scene plan.
+{% if book.length_unit == "characters" %}
+Count punctuation but exclude whitespace.
+{% endif %}
 Viewpoint — {{ scene.viewpoint }} at {{ scene.place }}
 Action — {{ scene.action }}
 Turn to end on — {{ scene.turn }}
@@ -72,7 +76,7 @@ Before returning the scene, remove these forbidden strings from every line,
 even from private thoughts and dialogue — {{ chapter_plan.forbidden_phrases | join(" · ") }}
 {% endif %}
 Keep the setup brief and reserve room for the required actions within
-{{ words }} words. Use only prose paragraphs. No headings, scene numbers,
+{{ words }} {{ book.length_unit }}. Use only prose paragraphs. No headings, scene numbers,
 separators or commentary.
 {% if chapter_plan.requirements and book.scenes_per_chapter > 1 %}
 Match each action and line of dialogue to the specified person. If the
