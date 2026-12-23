@@ -20,6 +20,7 @@ from .story import Record, checksum
 
 _RENAME_EXCL = 0x4
 _RENAME_NOREPLACE = 1
+_AT_FDCWD = -2 if sys.platform == "darwin" else -100
 
 
 def _unique_fields(pairs: list[tuple[str, object]]) -> dict[str, object]:
@@ -61,6 +62,15 @@ def _rename_exclusive(directory: int, source: str, target: str) -> None:
     if rename(directory, os.fsencode(source), directory, os.fsencode(target), flags):
         code = ctypes.get_errno()
         raise OSError(code, os.strerror(code), target)
+
+
+def move_exclusive(source: Path, target: Path) -> None:
+    """Move a file or folder back by absolute path, never replacing what is now at the target.
+
+    Absolute paths avoid opening the source directory, which macOS refuses for the Trash.
+    """
+    _rename_exclusive(_AT_FDCWD, os.fspath(source.absolute()), os.fspath(target.absolute()))
+    _sync(target.parent)
 
 
 def _sync(directory: Path) -> None:

@@ -746,47 +746,69 @@ def managed_book(shelf: Shelf, plan: Book) -> tuple[Path, Path, Path]:
     return files.root, graph, shelf.profile_path(files.root)
 
 
+def unfinished_repair(shelf: Shelf, name: str, source: str) -> tuple[Path, Path, Path]:
+    from saga.repair import RepairJob
+    from saga.story import checksum
+
+    staging = shelf.books / f".{name}.repair"
+    staging.mkdir(parents=True)
+    job = RepairJob(identity=name, source=source, services=checksum(b"x"), full=False, force=False)
+    (staging / "repair.json").write_bytes(job.encode())
+    profile = shelf.bind(shelf.books / name, Services(model="writer"))
+    graph = shelf.data / "graphs" / str(profile.managed)
+    graph.mkdir(parents=True)
+    return staging, graph, shelf.profile_path(shelf.books / name)
+
+
 def test_delete_moves_all_parts_of_only_the_chosen_book(
     tmp_path: Path, planned_book: Book, trash: Path
 ) -> None:
-    from saga.desktop.books import delete_book
+    from saga.desktop.books import delete_book, shelved
     from saga.desktop.managed import ManagedGraph
 
     shelf = Shelf(tmp_path / "data", tmp_path / "config")
     shelf.save(Services(model="writer"))
     parts = managed_book(shelf, planned_book)
     others = managed_book(shelf, planned_book)
-    delete_book(parts[0], shelf, ManagedGraph(shelf))
-    assert not any(part.exists() for part in parts)
+    notes = delete_book(parts[0], shelf, ManagedGraph(shelf), shelved(parts[0]), [others[0]])
+    assert not notes and not any(part.exists() for part in parts)
     assert {item.name for item in trash.iterdir()} == {part.name for part in parts}
     assert all(part.exists() for part in others) and shelf.defaults()
 
 
-def test_delete_leaves_a_book_in_use_or_with_unreadable_settings(
+def test_delete_refuses_a_replaced_folder_or_a_book_in_use(
     tmp_path: Path, planned_book: Book, trash: Path
 ) -> None:
-    from saga.desktop.books import delete_book
+    import shutil
+
+    from saga.desktop.books import delete_book, shelved
     from saga.desktop.managed import ManagedGraph
     from saga.desktop.profiles import Profile
 
     shelf = Shelf(tmp_path / "data", tmp_path / "config")
     parts = managed_book(shelf, planned_book)
     server = ManagedGraph(shelf)
+    listed = shelved(parts[0])
+    # The listed folder is replaced, even by an identical copy, before Delete is chosen.
+    parts[0].rename(tmp_path / "moved away")
+    shutil.copytree(tmp_path / "moved away", parts[0])
+    (parts[0] / "notes.txt").write_text("unrelated")
+    with pytest.raises(ValueError, match="Select it again"):
+        delete_book(parts[0], shelf, server, listed, [])
+    assert (parts[0] / "notes.txt").exists() and parts[1].exists() and parts[2].exists()
+    current = shelved(parts[0])
     with ContentManager(parts[0]).lock(), pytest.raises(BlockingIOError):
-        delete_book(parts[0], shelf, server)
+        delete_book(parts[0], shelf, server, current, [])
     port = int(str(Profile.load(parts[2]).services.neo4j_uri).split(":")[-1])
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", port))
         listener.listen()
         with pytest.raises(OSError, match="port"):
-            delete_book(parts[0], shelf, server)
-    parts[2].write_bytes(b"{")
-    with pytest.raises(ValueError, match="graph is unknown"):
-        delete_book(parts[0], shelf, server)
+            delete_book(parts[0], shelf, server, current, [])
     assert all(part.exists() for part in parts) and not list(trash.iterdir())
 
 
-def test_failed_delete_puts_every_part_back(
+def test_failed_delete_keeps_the_manuscript_and_never_replaces_new_files(
     tmp_path: Path, planned_book: Book, trash: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from saga.desktop import books
@@ -795,56 +817,85 @@ def test_failed_delete_puts_every_part_back(
     shelf = Shelf(tmp_path / "data", tmp_path / "config")
     parts = managed_book(shelf, planned_book)
     move = books.move_to_trash
+    seen: list[Path] = []
+    replacement = b'{"written": "after the move"}'
 
-    def refuse_settings(path: Path) -> Path:
-        if path == parts[2]:
+    def refuse_book(path: Path) -> Path:
+        seen.append(path)
+        if path == parts[0]:
+            if replace_settings:
+                parts[2].write_bytes(replacement)
             raise OSError("No Trash here")
         return move(path)
 
-    monkeypatch.setattr(books, "move_to_trash", refuse_settings)
-    with pytest.raises(OSError, match="No Trash"):
-        books.delete_book(parts[0], shelf, ManagedGraph(shelf))
+    monkeypatch.setattr(books, "move_to_trash", refuse_book)
+    replace_settings = False
+    with pytest.raises(OSError, match="No Trash") as failure:
+        books.delete_book(parts[0], shelf, ManagedGraph(shelf), books.shelved(parts[0]), [])
+    assert seen[-1] == parts[0] and "put back" not in str(failure.value)
     assert all(part.exists() for part in parts) and not list(trash.iterdir())
-    assert (parts[0] / "book.json").exists()
+
+    replace_settings = True
+    with pytest.raises(OSError, match="could not be put back") as failure:
+        books.delete_book(parts[0], shelf, ManagedGraph(shelf), books.shelved(parts[0]), [])
+    assert str(trash / parts[2].name) in str(failure.value)
+    assert parts[2].read_bytes() == replacement and (trash / parts[2].name).exists()
+    assert parts[1].exists() and (parts[0] / "book.json").exists()
 
 
-def test_delete_includes_only_this_books_unfinished_repair(
+def test_delete_keeps_a_repair_that_another_copy_can_resume(
     files: ContentManager, project: Project, tmp_path: Path, trash: Path
 ) -> None:
-    from saga.desktop.books import delete_book
+    import shutil
+
+    from saga.desktop.books import delete_book, shelved
     from saga.desktop.managed import ManagedGraph
     from saga.desktop.profiles import Profile
-    from saga.repair import RepairJob
     from saga.story import checksum
 
     shelf = Shelf(tmp_path / "data", tmp_path / "config")
+    server = ManagedGraph(shelf)
     Profile(services=Services(model="writer")).save(shelf.profile_path(files.root))
-    copies = []
-    for name, source in (("ours", project.digest), ("theirs", checksum(b"another book"))):
-        staging = shelf.books / f".{name}.repair"
-        staging.mkdir(parents=True)
-        job = RepairJob(
-            identity=name, source=source, services=checksum(b"x"), full=False, force=False
-        )
-        (staging / "repair.json").write_bytes(job.encode())
-        profile = shelf.bind(shelf.books / name, Services(model="writer"))
-        graph = shelf.data / "graphs" / str(profile.managed)
-        graph.mkdir(parents=True)
-        copies.append((staging, graph, shelf.profile_path(shelf.books / name)))
+    ours = unfinished_repair(shelf, "ours", project.digest)
+    theirs = unfinished_repair(shelf, "theirs", checksum(b"another book"))
     finished = shelf.books / "finished"
     finished.mkdir()
-    (finished / "repair.json").write_bytes(copies[0][0].joinpath("repair.json").read_bytes())
-    delete_book(files.root, shelf, ManagedGraph(shelf))
-    gone = [files.root, shelf.profile_path(files.root), *copies[0]]
+    (finished / "repair.json").write_bytes((ours[0] / "repair.json").read_bytes())
+    backup = tmp_path / "backup"
+    shutil.copytree(files.root, backup)
+    delete_book(backup, shelf, server, shelved(backup), [files.root])
+    assert not backup.exists() and all(item.exists() for item in ours)
+    delete_book(files.root, shelf, server, shelved(files.root), [])
+    gone = [files.root, shelf.profile_path(files.root), *ours]
     assert not any(item.exists() for item in gone)
-    assert all(item.exists() for item in copies[1]) and finished.exists()
-    assert {item.name for item in trash.iterdir()} == {item.name for item in gone}
+    assert all(item.exists() for item in theirs) and finished.exists()
+    assert {item.name for item in trash.iterdir()} == {item.name for item in [*gone, backup]}
+
+
+def test_damaged_approved_book_can_still_be_deleted(
+    files: ContentManager, project: Project, tmp_path: Path, trash: Path
+) -> None:
+    from saga.desktop.books import delete_book, shelved
+    from saga.desktop.managed import ManagedGraph
+    from saga.library import database_path
+
+    shelf = Shelf(tmp_path / "data", tmp_path / "config")
+    repair = unfinished_repair(shelf, "ours", project.digest)
+    graph = shelf.data / "graphs" / ("a" * 32)
+    graph.mkdir()
+    connection = shelf.profile_path(files.root)
+    connection.write_bytes(b"{")
+    database_path(files).write_bytes(b"not a database")
+    notes = delete_book(files.root, shelf, ManagedGraph(shelf), shelved(files.root), [])
+    assert not files.root.exists() and not connection.exists()
+    assert len(notes) == 1 and "unreadable" in notes[0] and graph.exists()
+    assert all(item.exists() for item in repair)
 
 
 def test_window_deletes_only_after_confirmation(
     application: object, tmp_path: Path, planned_book: Book, trash: Path
 ) -> None:
-    from PySide6.QtCore import QEventLoop, QTimer
+    from PySide6.QtCore import QEventLoop, Qt, QTimer
     from PySide6.QtWidgets import QApplication, QMessageBox
 
     from saga.desktop.window import Window
@@ -874,6 +925,23 @@ def test_window_deletes_only_after_confirmation(
             QTimer.singleShot(5000, loop.quit)
             loop.exec()
             QApplication.processEvents()
+
+    # A library entry whose folder was replaced asks to be selected again.
+    window.library.setCurrentRow(0)
+    stale = Path(window.library.item(0).data(Qt.ItemDataRole.UserRole))
+    stale.rename(tmp_path / "earlier")
+    stale.mkdir()
+    (stale / "book.json").write_text("{")
+
+    def refuse_any_dialog() -> None:
+        if dialog := QApplication.activeModalWidget():
+            prompts.append("unexpected dialog")
+            dialog.close()
+
+    QTimer.singleShot(0, refuse_any_dialog)
+    window.delete.click()
+    QApplication.processEvents()
+    assert stale.exists() and not prompts and "Select it again" in window.status.text()
 
     window.open_book(parts[0])
     assert window.delete.isVisible()

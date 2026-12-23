@@ -1,6 +1,6 @@
 """Desktop views of the same sealed chapters and workflow used by the CLI."""
 
-import os
+import sqlite3
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -10,13 +10,22 @@ import httpx
 from PySide6.QtCore import QFile
 
 from ..branch import Opening, create_branch
-from ..content import ContentManager, decode
+from ..content import ContentManager, decode, move_exclusive
 from ..draft import Action, Draft, Replacement
 from ..library import database_path, open_library
 from ..model import Model
 from ..repair import RepairJob, RepairReport, assess
 from ..service import graph_driver, write
-from ..story import Assessment, Finding, Project, Proposal, Publication, Reference, ScenePlan
+from ..story import (
+    Assessment,
+    Finding,
+    Project,
+    Proposal,
+    Publication,
+    Reference,
+    ScenePlan,
+    checksum,
+)
 from .managed import ManagedGraph
 from .profiles import Profile, Shelf
 
@@ -155,6 +164,24 @@ async def work_on(
         )
 
 
+@dataclass(frozen=True)
+class Shelved:
+    """What the library showed at a path, so a later delete cannot reach a replacement."""
+
+    device: int
+    inode: int
+    plan: str | None
+
+
+def shelved(path: Path) -> Shelved:
+    info = path.lstat()
+    try:
+        plan = checksum((path / "book.json").read_bytes())
+    except OSError:
+        plan = None
+    return Shelved(info.st_dev, info.st_ino, plan)
+
+
 def move_to_trash(path: Path) -> Path:
     file = QFile(str(path))
     if not file.moveToTrash():
@@ -162,54 +189,95 @@ def move_to_trash(path: Path) -> Path:
     return Path(file.fileName())
 
 
-def unfinished_repairs(files: ContentManager, shelf: Shelf) -> list[Path]:
-    """Interrupted repair copies of this book, found by the chapter they started after."""
+def _starts(path: Path) -> set[str]:
+    """Checkpoints an unfinished repair of this book may have started from."""
+    files = ContentManager(path)
     if not database_path(files).exists():
-        return []
+        return set()
     with open_library(files) as library:
-        starts = {library.project.digest, *(chapter.digest for chapter in library.accepted)}
+        return {library.project.digest, *(chapter.digest for chapter in library.accepted)}
+
+
+def unfinished_repairs(path: Path, shelf: Shelf, others: list[Path]) -> list[Path]:
+    """Interrupted repair copies that only this book could resume.
+
+    A repair records the checkpoint it started from, not the folder, so a backup copy of
+    the book can resume it too. Keep it while any other book in the library shares it.
+    """
+    try:
+        starts = _starts(path)
+    except (OSError, ValueError, sqlite3.Error):
+        return []
+    shared: set[str] = set()
+    for other in others:
+        if other != path:
+            try:
+                shared |= _starts(other)
+            except (OSError, ValueError, sqlite3.Error):
+                continue
     found = []
     for record in sorted(shelf.books.glob(".*.repair/repair.json")):
         try:
             job = decode(RepairJob, record.read_bytes())
         except (OSError, ValueError):
             continue
-        if job.source in starts:
+        if job.source in starts and job.source not in shared:
             found.append(record.parent)
     return found
 
 
-def delete_book(path: Path, shelf: Shelf, server: ManagedGraph) -> None:
+def delete_book(
+    path: Path, shelf: Shelf, server: ManagedGraph, expected: Shelved, others: list[Path]
+) -> list[str]:
     """Move a book, its private graph and its connection settings to the Trash together.
 
-    An unfinished repair of the book can no longer be resumed, so it goes too.
+    An unfinished repair that only this book could resume goes too. The manuscript moves
+    last, and a failure puts back what moved without replacing anything created since.
+    Returns notes about anything left in place.
     """
     files = ContentManager(path)
+    notes: list[str] = []
     with ExitStack() as locks:
         locks.enter_context(files.lock())
+        if shelved(path) != expected:
+            raise ValueError("This book changed since the library was shown. Select it again.")
         folders = [(path, path)]
-        for copy in unfinished_repairs(files, shelf):
+        for copy in unfinished_repairs(path, shelf, others):
             locks.enter_context(ContentManager(copy).lock(repairing=True))
             folders.append((copy, copy.with_name(copy.name[1:].removesuffix(".repair"))))
         items: list[Path] = []
-        for folder, destination in folders:
+        for folder, destination in reversed(folders):
             connection = shelf.profile_path(destination)
-            graph = None
             if connection.exists():
                 try:
                     profile = Profile.load(connection)
-                except ValueError as error:
-                    raise ValueError(
-                        f"Could not read this book’s connection settings, so its graph is unknown. Check {connection}"
-                    ) from error
-                graph = server.release(profile)
-            items.extend(item for item in (folder, graph, connection) if item)
+                except ValueError:
+                    notes.append(
+                        "Its connection settings were unreadable, so any private graph was "
+                        f"left in {server.root}."
+                    )
+                else:
+                    if graph := server.release(profile):
+                        items.append(graph)
+                items.append(connection)
+            items.append(folder)
         moved: list[tuple[Path, Path]] = []
         try:
             for item in items:
                 if item.exists():
+                    if item == path and shelved(path) != expected:
+                        raise OSError("The book folder was replaced while deleting it.")
                     moved.append((item, move_to_trash(item)))
-        except OSError:
+        except OSError as error:
+            stranded = []
             for original, trashed in reversed(moved):
-                os.rename(trashed, original)
+                try:
+                    move_exclusive(trashed, original)
+                except OSError:
+                    stranded.append(f"{trashed} belongs at {original}")
+            if stranded:
+                raise OSError(
+                    f"{error} Some parts could not be put back: " + "; ".join(stranded)
+                ) from error
             raise
+    return notes

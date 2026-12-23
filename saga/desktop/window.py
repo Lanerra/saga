@@ -28,7 +28,7 @@ from ..memory import Passage
 from ..model import Model
 from ..service import propose, save_plan, search
 from ..story import Book, Proposal
-from .books import delete_book, snapshot, work_on
+from .books import delete_book, shelved, snapshot, work_on
 from .chat import Chat
 from .editors import EditScene, NewStory, PlanEditor
 from .jobs import Activity, Progress
@@ -39,6 +39,8 @@ from .repair import RepairDialog
 from .setup import Setup
 from .theme import apply_theme, illustration
 from .widgets import BookTitle, button, label, panel, problem, row
+
+SHELVED = Qt.ItemDataRole.UserRole + 1
 
 
 class Window(QMainWindow):
@@ -209,6 +211,10 @@ class Window(QMainWindow):
                 title = "Repaired · " + title
             item = QListWidgetItem(title)
             item.setData(Qt.ItemDataRole.UserRole, str(path))
+            try:
+                item.setData(SHELVED, shelved(path))
+            except OSError:
+                pass
             item.setToolTip(str(path))
             self.library.addItem(item)
             if path == selected:
@@ -283,6 +289,20 @@ class Window(QMainWindow):
         if not item:
             return
         path = Path(item.data(Qt.ItemDataRole.UserRole))
+        expected = item.data(SHELVED)
+        try:
+            current = shelved(path)
+        except OSError:
+            current = None
+        if expected is None or current != expected:
+            self.refresh_library(self.reader.story.files.root if self.reader.story else None)
+            self.status.setText("That book changed since the library was shown. Select it again.")
+            return
+        others = [
+            Path(self.library.item(row).data(Qt.ItemDataRole.UserRole))
+            for row in range(self.library.count())
+            if self.library.item(row) is not item
+        ]
         dialog = QMessageBox(self)
         dialog.setIcon(QMessageBox.Icon.Warning)
         dialog.setWindowTitle("Delete book?")
@@ -290,9 +310,9 @@ class Window(QMainWindow):
         dialog.setText(f"Move “{item.text()}” to the Trash?")
         dialog.setInformativeText(
             f"This moves everything in this folder:\n{path}\n\n"
-            "The book’s private graph, saved connection settings and any unfinished "
-            "memory repair go with it. Branches, repaired copies and external databases "
-            "stay as they are."
+            "The book’s private graph and saved connection settings go with it, and so "
+            "does an unfinished memory repair that no other book in your library can "
+            "resume. Branches, repaired copies and external databases stay as they are."
         )
         confirm = dialog.addButton("Move to Trash", QMessageBox.ButtonRole.DestructiveRole)
         dialog.setDefaultButton(dialog.addButton(QMessageBox.StandardButton.Cancel))
@@ -303,17 +323,17 @@ class Window(QMainWindow):
             return
         title = item.text()
 
-        async def process(progress: Progress) -> None:
+        async def process(progress: Progress) -> list[str]:
             progress(f"Moving “{title}” to the Trash…")
-            delete_book(path, self.shelf, self.server)
+            return delete_book(path, self.shelf, self.server, expected, others)
 
-        def done(_: None) -> None:
+        def done(notes: list[str]) -> None:
             story = self.reader.story
             if story and story.files.root == path:
                 self.reader.story = story = None
                 self.pages.setCurrentIndex(0)
             self.refresh_library(story.files.root if story else None)
-            self.status.setText(f"Moved “{title}” to the Trash.")
+            self.status.setText(" ".join([f"Moved “{title}” to the Trash.", *notes]))
 
         self.activity.start(process, done)
 
