@@ -147,6 +147,9 @@ timeout in seconds for unattended writing.
 - **Stop** interrupts work. Reopen the book from the library to continue
   from a saved step. **Work offline** lets you read existing books without
   configuring a writer. Use **Show files** to locate an open book.
+- **Delete book…** moves the selected book, its private graph and its
+  connection settings to the Trash. See
+  [what is removed](docs/desktop/branches.md#delete-a-book).
 - **Settings** changes defaults. Approved books keep their model names,
   addresses and database. With matching connections you can update keys,
   temperatures, timeouts and output limits.

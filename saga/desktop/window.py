@@ -9,6 +9,7 @@ from PySide6.QtCore import QStandardPaths, Qt, QUrl
 from PySide6.QtGui import QCloseEvent, QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QDialog,
     QFileDialog,
     QInputDialog,
@@ -28,7 +29,7 @@ from ..memory import Passage
 from ..model import Model
 from ..service import propose, save_plan, search
 from ..story import Book, Proposal
-from .books import snapshot, work_on
+from .books import delete_book, has_plan, shelved, snapshot, unfinished_repairs, work_on
 from .chat import Chat
 from .editors import EditScene, NewStory, PlanEditor
 from .jobs import Activity, Progress
@@ -39,6 +40,8 @@ from .repair import RepairDialog
 from .setup import Setup
 from .theme import apply_theme, illustration
 from .widgets import BookTitle, button, label, panel, problem, row
+
+SHELVED = Qt.ItemDataRole.UserRole + 1
 
 
 class Window(QMainWindow):
@@ -68,6 +71,12 @@ class Window(QMainWindow):
         self.library.itemActivated.connect(self.choose_book)
         rail.addWidget(self.library, 1)
         rail.addWidget(button("Open folder…", self.open_folder))
+        self.delete = button("Delete book…", self.delete_selected)
+        self.library.currentItemChanged.connect(
+            lambda item: self.delete.setVisible(item is not None)
+        )
+        self.delete.hide()
+        rail.addWidget(self.delete)
         self.theme = button("Dark theme", self.toggle_theme)
         rail.addWidget(self.theme)
         rail.addWidget(button("Settings", self.setup))
@@ -191,7 +200,7 @@ class Window(QMainWindow):
             for p in self.shelf.books.glob("*/book.json")
             if not p.parent.match(".*.repair")
         ]
-        if selected and selected not in folders:
+        if selected and selected not in folders and has_plan(selected):
             folders.append(selected)
         self.library.clear()
         for path in sorted(folders, key=lambda p: p.name):
@@ -203,6 +212,10 @@ class Window(QMainWindow):
                 title = "Repaired · " + title
             item = QListWidgetItem(title)
             item.setData(Qt.ItemDataRole.UserRole, str(path))
+            try:
+                item.setData(SHELVED, shelved(path))
+            except OSError:
+                pass
             item.setToolTip(str(path))
             self.library.addItem(item)
             if path == selected:
@@ -271,6 +284,75 @@ class Window(QMainWindow):
                 self.status.setText("Opened the repaired copy. The original book is unchanged.")
 
         self.activity.start(process, ready)
+
+    def delete_selected(self) -> None:
+        item = self.library.currentItem()
+        if not item:
+            return
+        path = Path(item.data(Qt.ItemDataRole.UserRole))
+        expected = item.data(SHELVED)
+        try:
+            current = shelved(path)
+        except OSError:
+            current = None
+        if expected is None or expected.plan is None or current != expected:
+            story = self.reader.story
+            if story and story.files.root == path:
+                self.reader.story = story = None
+                self.pages.setCurrentIndex(0)
+            self.refresh_library(story.files.root if story else None)
+            self.library.setCurrentRow(-1)
+            self.status.setText("That book changed since the library was shown. Select it again.")
+            return
+        repairs = unfinished_repairs(path, self.shelf)
+        dialog = QMessageBox(self)
+        dialog.setIcon(QMessageBox.Icon.Warning)
+        dialog.setWindowTitle("Delete book?")
+        dialog.setTextFormat(Qt.TextFormat.PlainText)
+        dialog.setText(f"Move “{item.text()}” to the Trash?")
+        details = (
+            f"This moves everything in this folder:\n{path}\n\n"
+            "The book’s private graph and saved connection settings go with it. Branches, "
+            "repaired copies and external databases stay as they are."
+        )
+        box = None
+        if repairs:
+            if len(repairs) == 1:
+                summary = "an unfinished memory repair"
+                choice = "Also move the unfinished memory repair to the Trash"
+            else:
+                summary = f"{len(repairs)} unfinished memory repairs"
+                choice = f"Also move all unfinished memory repairs ({len(repairs)}) to the Trash"
+            details += (
+                f"\n\nThis book has {summary}. Leave the box unchecked to keep the "
+                "repair files for another copy of this book."
+            )
+            box = QCheckBox(choice, dialog)
+            dialog.setCheckBox(box)
+        dialog.setInformativeText(details)
+        confirm = dialog.addButton("Move to Trash", QMessageBox.ButtonRole.DestructiveRole)
+        dialog.setDefaultButton(dialog.addButton(QMessageBox.StandardButton.Cancel))
+        dialog.exec()
+        confirmed = dialog.clickedButton() is confirm
+        chosen = tuple(repairs) if box and box.isChecked() else ()
+        dialog.deleteLater()
+        if not confirmed:
+            return
+        title = item.text()
+
+        async def process(progress: Progress) -> list[str]:
+            progress(f"Moving “{title}” to the Trash…")
+            return delete_book(path, self.shelf, self.server, expected, chosen)
+
+        def done(notes: list[str]) -> None:
+            story = self.reader.story
+            if story and story.files.root == path:
+                self.reader.story = story = None
+                self.pages.setCurrentIndex(0)
+            self.refresh_library(story.files.root if story else None)
+            self.status.setText(" ".join([f"Moved “{title}” to the Trash.", *notes]))
+
+        self.activity.start(process, done)
 
     def reveal(self) -> None:
         story = self.reader.story
