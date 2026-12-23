@@ -770,7 +770,7 @@ def test_delete_moves_all_parts_of_only_the_chosen_book(
     shelf.save(Services(model="writer"))
     parts = managed_book(shelf, planned_book)
     others = managed_book(shelf, planned_book)
-    notes = delete_book(parts[0], shelf, ManagedGraph(shelf), shelved(parts[0]), [others[0]])
+    notes = delete_book(parts[0], shelf, ManagedGraph(shelf), shelved(parts[0]))
     assert not notes and not any(part.exists() for part in parts)
     assert {item.name for item in trash.iterdir()} == {part.name for part in parts}
     assert all(part.exists() for part in others) and shelf.defaults()
@@ -794,17 +794,17 @@ def test_delete_refuses_a_replaced_folder_or_a_book_in_use(
     shutil.copytree(tmp_path / "moved away", parts[0])
     (parts[0] / "notes.txt").write_text("unrelated")
     with pytest.raises(ValueError, match="Select it again"):
-        delete_book(parts[0], shelf, server, listed, [])
+        delete_book(parts[0], shelf, server, listed)
     assert (parts[0] / "notes.txt").exists() and parts[1].exists() and parts[2].exists()
     current = shelved(parts[0])
     with ContentManager(parts[0]).lock(), pytest.raises(BlockingIOError):
-        delete_book(parts[0], shelf, server, current, [])
+        delete_book(parts[0], shelf, server, current)
     port = int(str(Profile.load(parts[2]).services.neo4j_uri).split(":")[-1])
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", port))
         listener.listen()
         with pytest.raises(OSError, match="port"):
-            delete_book(parts[0], shelf, server, current, [])
+            delete_book(parts[0], shelf, server, current)
     assert all(part.exists() for part in parts) and not list(trash.iterdir())
 
 
@@ -831,24 +831,24 @@ def test_failed_delete_keeps_the_manuscript_and_never_replaces_new_files(
     monkeypatch.setattr(books, "move_to_trash", refuse_book)
     replace_settings = False
     with pytest.raises(OSError, match="No Trash") as failure:
-        books.delete_book(parts[0], shelf, ManagedGraph(shelf), books.shelved(parts[0]), [])
+        books.delete_book(parts[0], shelf, ManagedGraph(shelf), books.shelved(parts[0]))
     assert seen[-1] == parts[0] and "put back" not in str(failure.value)
     assert all(part.exists() for part in parts) and not list(trash.iterdir())
 
     replace_settings = True
     with pytest.raises(OSError, match="could not be put back") as failure:
-        books.delete_book(parts[0], shelf, ManagedGraph(shelf), books.shelved(parts[0]), [])
+        books.delete_book(parts[0], shelf, ManagedGraph(shelf), books.shelved(parts[0]))
     assert str(trash / parts[2].name) in str(failure.value)
     assert parts[2].read_bytes() == replacement and (trash / parts[2].name).exists()
     assert parts[1].exists() and (parts[0] / "book.json").exists()
 
 
-def test_delete_keeps_a_repair_that_another_copy_can_resume(
+def test_delete_moves_an_unfinished_repair_only_when_chosen(
     files: ContentManager, project: Project, tmp_path: Path, trash: Path
 ) -> None:
     import shutil
 
-    from saga.desktop.books import delete_book, shelved
+    from saga.desktop.books import delete_book, shelved, unfinished_repairs
     from saga.desktop.managed import ManagedGraph
     from saga.desktop.profiles import Profile
     from saga.story import checksum
@@ -861,11 +861,15 @@ def test_delete_keeps_a_repair_that_another_copy_can_resume(
     finished = shelf.books / "finished"
     finished.mkdir()
     (finished / "repair.json").write_bytes((ours[0] / "repair.json").read_bytes())
-    backup = tmp_path / "backup"
+    assert unfinished_repairs(files.root, shelf) == [ours[0]]
+    # A backup that no list knows about matches the same repair, so nothing moves by default.
+    backup = tmp_path / "unlisted backup"
     shutil.copytree(files.root, backup)
-    delete_book(backup, shelf, server, shelved(backup), [files.root])
+    assert unfinished_repairs(backup, shelf) == [ours[0]]
+    delete_book(backup, shelf, server, shelved(backup))
     assert not backup.exists() and all(item.exists() for item in ours)
-    delete_book(files.root, shelf, server, shelved(files.root), [])
+    # Only repairs that still started from this book move, even if others are passed in.
+    delete_book(files.root, shelf, server, shelved(files.root), (ours[0], theirs[0]))
     gone = [files.root, shelf.profile_path(files.root), *ours]
     assert not any(item.exists() for item in gone)
     assert all(item.exists() for item in theirs) and finished.exists()
@@ -886,7 +890,7 @@ def test_damaged_approved_book_can_still_be_deleted(
     connection = shelf.profile_path(files.root)
     connection.write_bytes(b"{")
     database_path(files).write_bytes(b"not a database")
-    notes = delete_book(files.root, shelf, ManagedGraph(shelf), shelved(files.root), [])
+    notes = delete_book(files.root, shelf, ManagedGraph(shelf), shelved(files.root), (repair[0],))
     assert not files.root.exists() and not connection.exists()
     assert len(notes) == 1 and "unreadable" in notes[0] and graph.exists()
     assert all(item.exists() for item in repair)
@@ -961,4 +965,96 @@ def test_window_deletes_only_after_confirmation(
     assert window.library.count() == 0 and window.reader.story is None
     assert window.pages.currentIndex() == 0 and not window.delete.isVisible()
     assert window.status.text() == "Moved “The Fare” to the Trash."
+    window.close()
+
+
+def confirm_delete(window: object, choice: str, tick: bool = False) -> list[str]:
+    """Answer the delete confirmation and wait for the move; returns what the dialog showed."""
+    from PySide6.QtCore import QEventLoop, QTimer
+    from PySide6.QtWidgets import QApplication, QMessageBox
+
+    from saga.desktop.window import Window
+
+    assert isinstance(window, Window)
+    shown: list[str] = []
+
+    def answer() -> None:
+        dialog = QApplication.activeModalWidget()
+        assert isinstance(dialog, QMessageBox)
+        box = dialog.checkBox()
+        shown.append(dialog.informativeText())
+        shown.append("unchecked box" if box and not box.isChecked() else "no box")
+        if box and tick:
+            box.setChecked(True)
+        next(b for b in dialog.buttons() if b.text().replace("&", "") == choice).click()
+
+    QTimer.singleShot(0, answer)
+    window.delete.click()
+    if window.activity.busy:
+        loop = QEventLoop()
+        window.activity.changed.connect(loop.quit)
+        QTimer.singleShot(5000, loop.quit)
+        loop.exec()
+        QApplication.processEvents()
+    return shown
+
+
+def test_window_drops_a_stale_selection_instead_of_offering_its_replacement(
+    application: object, tmp_path: Path, planned_book: Book, trash: Path
+) -> None:
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+
+    from saga.desktop.window import Window
+
+    shelf = Shelf(tmp_path / "data", tmp_path / "config")
+    parts = managed_book(shelf, planned_book)
+    window = Window(shelf)
+    window.show()
+    window.open_book(parts[0])
+    assert window.delete.isVisible()
+    parts[0].rename(tmp_path / "moved aside")
+    parts[0].mkdir()
+    (parts[0] / "notes.txt").write_text("unrelated")
+    surprises: list[str] = []
+
+    def refuse_any_dialog() -> None:
+        if dialog := QApplication.activeModalWidget():
+            surprises.append("unexpected dialog")
+            dialog.close()
+
+    for _ in range(2):
+        QTimer.singleShot(0, refuse_any_dialog)
+        window.delete.click()
+        QApplication.processEvents()
+    assert not surprises and "Select it again" in window.status.text()
+    assert window.library.count() == 0 and window.library.currentItem() is None
+    assert not window.delete.isVisible() and window.reader.story is None
+    assert window.pages.currentIndex() == 0
+    assert (parts[0] / "notes.txt").exists() and not list(trash.iterdir())
+    window.refresh_library(parts[0])
+    assert window.library.count() == 0
+    window.close()
+
+
+def test_window_moves_an_unfinished_repair_only_when_ticked(
+    application: object, files: ContentManager, project: Project, tmp_path: Path, trash: Path
+) -> None:
+    import shutil
+
+    from saga.desktop.window import Window
+
+    shelf = Shelf(tmp_path / "data", tmp_path / "config")
+    repair = unfinished_repair(shelf, "ours", project.digest)
+    backup = tmp_path / "backup"
+    shutil.copytree(files.root, backup)
+    window = Window(shelf)
+    window.show()
+    window.open_book(backup)
+    shown = confirm_delete(window, "Move to Trash")
+    assert shown[1] == "unchecked box" and "unfinished memory repair" in shown[0]
+    assert not backup.exists() and all(item.exists() for item in repair)
+    window.open_book(files.root)
+    assert confirm_delete(window, "Move to Trash", tick=True)[1] == "unchecked box"
+    assert not files.root.exists() and not any(item.exists() for item in repair)
     window.close()

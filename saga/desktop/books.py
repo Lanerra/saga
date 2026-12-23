@@ -1,6 +1,7 @@
 """Desktop views of the same sealed chapters and workflow used by the CLI."""
 
 import sqlite3
+import stat
 from collections.abc import Callable
 from contextlib import ExitStack
 from dataclasses import dataclass
@@ -173,12 +174,22 @@ class Shelved:
     plan: str | None
 
 
+def has_plan(path: Path) -> bool:
+    """A book folder holds a regular book.json, even a damaged one."""
+    try:
+        return stat.S_ISREG((path / "book.json").lstat().st_mode)
+    except OSError:
+        return False
+
+
 def shelved(path: Path) -> Shelved:
     info = path.lstat()
-    try:
-        plan = checksum((path / "book.json").read_bytes())
-    except OSError:
-        plan = None
+    plan = None
+    if has_plan(path):
+        try:
+            plan = checksum((path / "book.json").read_bytes())
+        except OSError:
+            pass
     return Shelved(info.st_dev, info.st_ino, plan)
 
 
@@ -198,51 +209,49 @@ def _starts(path: Path) -> set[str]:
         return {library.project.digest, *(chapter.digest for chapter in library.accepted)}
 
 
-def unfinished_repairs(path: Path, shelf: Shelf, others: list[Path]) -> list[Path]:
-    """Interrupted repair copies that only this book could resume.
+def unfinished_repairs(path: Path, shelf: Shelf) -> list[Path]:
+    """Interrupted repair copies started from this book's checkpoints.
 
-    A repair records the checkpoint it started from, not the folder, so a backup copy of
-    the book can resume it too. Keep it while any other book in the library shares it.
+    A repair records the checkpoint it started from, not the folder, so any copy of the
+    book, listed or not, could resume it. Deleting one is therefore the author's choice.
     """
     try:
         starts = _starts(path)
     except (OSError, ValueError, sqlite3.Error):
         return []
-    shared: set[str] = set()
-    for other in others:
-        if other != path:
-            try:
-                shared |= _starts(other)
-            except (OSError, ValueError, sqlite3.Error):
-                continue
     found = []
     for record in sorted(shelf.books.glob(".*.repair/repair.json")):
         try:
             job = decode(RepairJob, record.read_bytes())
         except (OSError, ValueError):
             continue
-        if job.source in starts and job.source not in shared:
+        if job.source in starts:
             found.append(record.parent)
     return found
 
 
 def delete_book(
-    path: Path, shelf: Shelf, server: ManagedGraph, expected: Shelved, others: list[Path]
+    path: Path,
+    shelf: Shelf,
+    server: ManagedGraph,
+    expected: Shelved,
+    repairs: tuple[Path, ...] = (),
 ) -> list[str]:
     """Move a book, its private graph and its connection settings to the Trash together.
 
-    An unfinished repair that only this book could resume goes too. The manuscript moves
-    last, and a failure puts back what moved without replacing anything created since.
-    Returns notes about anything left in place.
+    Unfinished repairs go too only when the author chose them and they still started from
+    this book. The manuscript moves last, and a failure puts back what moved without
+    replacing anything created since. Returns notes about anything left in place.
     """
     files = ContentManager(path)
     notes: list[str] = []
     with ExitStack() as locks:
         locks.enter_context(files.lock())
-        if shelved(path) != expected:
+        if expected.plan is None or shelved(path) != expected:
             raise ValueError("This book changed since the library was shown. Select it again.")
         folders = [(path, path)]
-        for copy in unfinished_repairs(path, shelf, others):
+        chosen = [copy for copy in unfinished_repairs(path, shelf) if copy in repairs]
+        for copy in chosen:
             locks.enter_context(ContentManager(copy).lock(repairing=True))
             folders.append((copy, copy.with_name(copy.name[1:].removesuffix(".repair"))))
         items: list[Path] = []

@@ -9,6 +9,7 @@ from PySide6.QtCore import QStandardPaths, Qt, QUrl
 from PySide6.QtGui import QCloseEvent, QDesktopServices
 from PySide6.QtWidgets import (
     QApplication,
+    QCheckBox,
     QDialog,
     QFileDialog,
     QInputDialog,
@@ -28,7 +29,7 @@ from ..memory import Passage
 from ..model import Model
 from ..service import propose, save_plan, search
 from ..story import Book, Proposal
-from .books import delete_book, shelved, snapshot, work_on
+from .books import delete_book, has_plan, shelved, snapshot, unfinished_repairs, work_on
 from .chat import Chat
 from .editors import EditScene, NewStory, PlanEditor
 from .jobs import Activity, Progress
@@ -199,7 +200,7 @@ class Window(QMainWindow):
             for p in self.shelf.books.glob("*/book.json")
             if not p.parent.match(".*.repair")
         ]
-        if selected and selected not in folders:
+        if selected and selected not in folders and has_plan(selected):
             folders.append(selected)
         self.library.clear()
         for path in sorted(folders, key=lambda p: p.name):
@@ -294,15 +295,16 @@ class Window(QMainWindow):
             current = shelved(path)
         except OSError:
             current = None
-        if expected is None or current != expected:
-            self.refresh_library(self.reader.story.files.root if self.reader.story else None)
+        if expected is None or expected.plan is None or current != expected:
+            story = self.reader.story
+            if story and story.files.root == path:
+                self.reader.story = story = None
+                self.pages.setCurrentIndex(0)
+            self.refresh_library(story.files.root if story else None)
+            self.library.setCurrentRow(-1)
             self.status.setText("That book changed since the library was shown. Select it again.")
             return
-        others = [
-            Path(self.library.item(row).data(Qt.ItemDataRole.UserRole))
-            for row in range(self.library.count())
-            if self.library.item(row) is not item
-        ]
+        repairs = unfinished_repairs(path, self.shelf)
         dialog = QMessageBox(self)
         dialog.setIcon(QMessageBox.Icon.Warning)
         dialog.setWindowTitle("Delete book?")
@@ -310,14 +312,24 @@ class Window(QMainWindow):
         dialog.setText(f"Move “{item.text()}” to the Trash?")
         dialog.setInformativeText(
             f"This moves everything in this folder:\n{path}\n\n"
-            "The book’s private graph and saved connection settings go with it, and so "
-            "does an unfinished memory repair that no other book in your library can "
-            "resume. Branches, repaired copies and external databases stay as they are."
+            "The book’s private graph and saved connection settings go with it. Branches, "
+            "repaired copies and external databases stay as they are."
+            + (
+                "\n\nThis book has an unfinished memory repair. A copy of the book "
+                "elsewhere could still resume it, so it stays unless you choose otherwise."
+                if repairs
+                else ""
+            )
         )
+        box = None
+        if repairs:
+            box = QCheckBox("Also move the unfinished memory repair to the Trash", dialog)
+            dialog.setCheckBox(box)
         confirm = dialog.addButton("Move to Trash", QMessageBox.ButtonRole.DestructiveRole)
         dialog.setDefaultButton(dialog.addButton(QMessageBox.StandardButton.Cancel))
         dialog.exec()
         confirmed = dialog.clickedButton() is confirm
+        chosen = tuple(repairs) if box and box.isChecked() else ()
         dialog.deleteLater()
         if not confirmed:
             return
@@ -325,7 +337,7 @@ class Window(QMainWindow):
 
         async def process(progress: Progress) -> list[str]:
             progress(f"Moving “{title}” to the Trash…")
-            return delete_book(path, self.shelf, self.server, expected, others)
+            return delete_book(path, self.shelf, self.server, expected, chosen)
 
         def done(notes: list[str]) -> None:
             story = self.reader.story
