@@ -310,21 +310,26 @@ class Window(QMainWindow):
         dialog.setWindowTitle("Delete book?")
         dialog.setTextFormat(Qt.TextFormat.PlainText)
         dialog.setText(f"Move “{item.text()}” to the Trash?")
-        dialog.setInformativeText(
+        details = (
             f"This moves everything in this folder:\n{path}\n\n"
             "The book’s private graph and saved connection settings go with it. Branches, "
             "repaired copies and external databases stay as they are."
-            + (
-                "\n\nThis book has an unfinished memory repair. A copy of the book "
-                "elsewhere could still resume it, so it stays unless you choose otherwise."
-                if repairs
-                else ""
-            )
         )
         box = None
         if repairs:
-            box = QCheckBox("Also move the unfinished memory repair to the Trash", dialog)
+            if len(repairs) == 1:
+                summary = "an unfinished memory repair"
+                choice = "Also move the unfinished memory repair to the Trash"
+            else:
+                summary = f"{len(repairs)} unfinished memory repairs"
+                choice = f"Also move all unfinished memory repairs ({len(repairs)}) to the Trash"
+            details += (
+                f"\n\nThis book has {summary}. Leave the box unchecked to keep the "
+                "repair files for another copy of this book."
+            )
+            box = QCheckBox(choice, dialog)
             dialog.setCheckBox(box)
+        dialog.setInformativeText(details)
         confirm = dialog.addButton("Move to Trash", QMessageBox.ButtonRole.DestructiveRole)
         dialog.setDefaultButton(dialog.addButton(QMessageBox.StandardButton.Cancel))
         dialog.exec()

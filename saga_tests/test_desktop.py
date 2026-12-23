@@ -983,7 +983,7 @@ def confirm_delete(window: object, choice: str, tick: bool = False) -> list[str]
         assert isinstance(dialog, QMessageBox)
         box = dialog.checkBox()
         shown.append(dialog.informativeText())
-        shown.append("unchecked box" if box and not box.isChecked() else "no box")
+        shown.append(box.text() if box and not box.isChecked() else "")
         if box and tick:
             box.setChecked(True)
         next(b for b in dialog.buttons() if b.text().replace("&", "") == choice).click()
@@ -1037,24 +1037,44 @@ def test_window_drops_a_stale_selection_instead_of_offering_its_replacement(
     window.close()
 
 
-def test_window_moves_an_unfinished_repair_only_when_ticked(
-    application: object, files: ContentManager, project: Project, tmp_path: Path, trash: Path
+@pytest.mark.parametrize(
+    ("count", "summary", "label"),
+    [
+        (1, "an unfinished memory repair", "Also move the unfinished memory repair to the Trash"),
+        (
+            2,
+            "2 unfinished memory repairs",
+            "Also move all unfinished memory repairs (2) to the Trash",
+        ),
+    ],
+)
+def test_window_moves_unfinished_repairs_only_when_ticked(
+    application: object,
+    files: ContentManager,
+    project: Project,
+    tmp_path: Path,
+    trash: Path,
+    count: int,
+    summary: str,
+    label: str,
 ) -> None:
     import shutil
 
     from saga.desktop.window import Window
 
     shelf = Shelf(tmp_path / "data", tmp_path / "config")
-    repair = unfinished_repair(shelf, "ours", project.digest)
+    parts = [
+        part for i in range(count) for part in unfinished_repair(shelf, f"ours-{i}", project.digest)
+    ]
     backup = tmp_path / "backup"
     shutil.copytree(files.root, backup)
     window = Window(shelf)
     window.show()
     window.open_book(backup)
     shown = confirm_delete(window, "Move to Trash")
-    assert shown[1] == "unchecked box" and "unfinished memory repair" in shown[0]
-    assert not backup.exists() and all(item.exists() for item in repair)
+    assert summary in shown[0] and shown[1] == label
+    assert not backup.exists() and all(item.exists() for item in parts)
     window.open_book(files.root)
-    assert confirm_delete(window, "Move to Trash", tick=True)[1] == "unchecked box"
-    assert not files.root.exists() and not any(item.exists() for item in repair)
+    assert confirm_delete(window, "Move to Trash", tick=True)[1] == label
+    assert not files.root.exists() and not any(item.exists() for item in parts)
     window.close()

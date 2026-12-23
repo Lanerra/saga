@@ -51,10 +51,18 @@ Restore the matching set to its original paths. A Markdown export preserves the 
 
 ## Delete a book
 
-Select the book in **Your library** and choose **Delete book…** below the list. Check the title and folder, then choose **Move to Trash**. Everything in the book folder goes, along with its private managed graph and its saved connection settings. Removing the book folder by hand leaves the other two behind. If the book has an [unfinished memory repair](memory.md#repair-story-memory), the confirmation offers **Also move the unfinished memory repair to the Trash**. It is off by default, because a copy of the book elsewhere, such as a backup, could still resume that repair.
+Select the book in **Your library** and choose **Delete book…** below the list. Check the title and folder, then choose **Move to Trash**. Everything in the book folder goes, along with its private managed graph and its saved connection settings. Removing the book folder by hand leaves the other two behind.
+
+SAGA keeps [unfinished memory repairs](memory.md#repair-story-memory) by default because another copy of the book may still be able to resume them. To move them to the Trash too, check the box in the confirmation dialog. If there are several repairs, the dialog shows the count and the checkbox applies to **all** of them.
 
 Branches and finished **Repaired ·** copies are separate books and stay. An external database also stays, so clear it yourself before using it for another book. SAGA refuses to delete a book that another session is using, or whose folder changed since the library was shown. Select the book again in that case. A folder without `book.json` is never offered for deletion. The book folder moves last. If any part cannot be moved, SAGA puts back what it moved without replacing anything created since, and names any part it had to leave in the Trash. A damaged book can still be deleted. If its connection settings are unreadable, its private graph stays in `graphs/` and SAGA says so.
 
-The Trash holds up to three items named with long codes. To recover the book, return all of them to the locations in [Back up a book](#back-up-a-book) under their original names: the folder with `book.json` to `books/`, the folder with `data` and `conf` to `graphs/`, and the `.json` file to `~/.config/saga/books/`. That file contains keys and passwords in plaintext until you empty the Trash.
+The book can add up to three items to the Trash. Each unfinished repair you move can add up to three more. To recover the book or resume a repair, restore the matching items under their original names and paths. See [Back up a book](#back-up-a-book) for the default locations.
+
+- Restore the folder containing `book.json` to `books/` or to its original location outside the library.
+- For each repair you want to resume, restore its hidden `.NAME.repair` folder to `books/`.
+- For the book and each restored repair, return any private graph folder containing `data` and `conf` to `graphs/` and the corresponding connection record to `~/.config/saga/books/`.
+
+Connection records contain keys and passwords in plaintext while they are in the Trash.
 
 [Desktop guide](README.md) · [Plan a new scene](planning.md#chapters-and-scenes) · [Troubleshooting](troubleshooting.md)
